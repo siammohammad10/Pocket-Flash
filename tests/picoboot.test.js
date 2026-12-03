@@ -46,3 +46,35 @@ test('refuses a Pico file on a Pico 2', async () => {
   const rom = new FakeBootrom({ productId: 0x000f });
   await assert.rejects(flashUf2(await connect(rom), makeUf2(image)), /not for the RP2350/);
 });
+
+test('asks a running Pico to restart in BOOTSEL through its reset interface', async () => {
+  const { requestBootsel } = await import('../web/js/flash/picoboot.js');
+  const sent = [];
+  const running = {
+    vendorId: 0x2e8a,
+    productId: 0x000a,
+    opened: false,
+    configuration: null,
+    async open() {
+      this.opened = true;
+    },
+    async selectConfiguration() {
+      this.configuration = {
+        interfaces: [
+          { interfaceNumber: 0, alternates: [{ interfaceClass: 0x02, interfaceSubclass: 0x02, interfaceProtocol: 0 }] },
+          { interfaceNumber: 1, alternates: [{ interfaceClass: 0x0a, interfaceSubclass: 0, interfaceProtocol: 0 }] },
+          { interfaceNumber: 2, alternates: [{ interfaceClass: 0xff, interfaceSubclass: 0x00, interfaceProtocol: 0x01 }] },
+        ],
+      };
+    },
+    async claimInterface() {},
+    async controlTransferOut(setup) {
+      sent.push(setup);
+      throw new Error('device disconnected'); // the board usually reboots before answering
+    },
+    async close() {},
+  };
+  assert.equal(await requestBootsel(running), true);
+  assert.deepEqual(sent, [{ requestType: 'vendor', recipient: 'interface', request: 0x01, value: 0, index: 2 }]);
+  assert.equal(await requestBootsel({ vendorId: 0x2e8a, productId: 0x0003 }), false, 'a board already in BOOTSEL is left alone');
+});

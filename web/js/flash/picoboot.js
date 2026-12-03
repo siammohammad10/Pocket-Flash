@@ -32,6 +32,46 @@ export class PicobootError extends Error {
   }
 }
 
+/**
+ * A running Pico built with the SDK's USB serial (stdio_usb) has a small "reset" interface:
+ * vendor class 0xFF, subclass 0, protocol 1. A control request on it reboots the board into BOOTSEL.
+ */
+const RESET_REQUEST_BOOTSEL = 0x01;
+
+export function resetInterfaceOf(device) {
+  const iface = device.configuration?.interfaces.find(i => {
+    const a = i.alternates[0];
+    return a.interfaceClass === 0xff && a.interfaceSubclass === 0x00 && a.interfaceProtocol === 0x01;
+  });
+  return iface ? iface.interfaceNumber : null;
+}
+
+/** Asks a running Pico to reboot into BOOTSEL. Returns false if it has no reset interface. */
+export async function requestBootsel(device) {
+  if (device.vendorId !== RP_VENDOR || chipOf(device)) return false;
+  if (!device.opened) await device.open();
+  if (!device.configuration) await device.selectConfiguration(1);
+  const number = resetInterfaceOf(device);
+  if (number === null) return false;
+  try {
+    await device.claimInterface(number);
+  } catch {
+    // it may already be claimed by this page; the request can still go through
+  }
+  try {
+    // wValue 0: no activity LED, and keep both the drive and PICOBOOT enabled
+    await device.controlTransferOut({ requestType: 'vendor', recipient: 'interface', request: RESET_REQUEST_BOOTSEL, value: 0, index: number });
+  } catch {
+    // the board often disconnects before it answers
+  }
+  try {
+    await device.close();
+  } catch {
+    // already gone
+  }
+  return true;
+}
+
 export function chipOf(device) {
   if (device.vendorId !== RP_VENDOR) return null;
   if (device.productId === BOOT_PRODUCT.RP2040) return 'RP2040';

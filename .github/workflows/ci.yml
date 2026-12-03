@@ -27,8 +27,11 @@ jobs:
         run: docker build -t pocketflash-server server/
       - name: Start it
         run: |
-          docker run -d --name pf -p 8080:8080 pocketflash-server
+          docker run -d --name pf -p 8080:8080 -e BUILDS_PER_MINUTE=100 pocketflash-server
           for i in $(seq 1 30); do curl -sf localhost:8080/health && exit 0; sleep 1; done
           docker logs pf; exit 1
-      - name: Build Blink for each board
+      - name: Build Blink and every example
         run: node server/smoke-test.mjs http://localhost:8080
+      - name: Server log
+        if: failure()
+        run: docker logs pf

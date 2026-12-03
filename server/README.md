@@ -1,6 +1,6 @@
 # PocketFlash build server
 
-Compiles code sent from the app and returns a file to flash. Plain Node, no packages. The Docker image holds the toolchains: arduino-cli with the AVR core, and the Pico SDK with the Arm compiler and picotool.
+Compiles code sent from the app and returns a file to flash. Plain Node, no packages. The Docker image holds the toolchains: arduino-cli with the AVR and ESP32 cores, and the Pico SDK with the Arm compiler and picotool.
 
 ## Run it
 
@@ -9,11 +9,11 @@ docker build -t pocketflash-server server/
 docker run -p 8080:8080 -e ALLOWED_ORIGINS=https://siammohammad10.github.io pocketflash-server
 ```
 
-Building the image takes several minutes, because it compiles the Pico project once for each board so later builds are fast.
+Building the image takes several minutes, because it compiles the Pico project once for each board and warms the Arduino caches, so later builds are fast. The ESP32 core makes the image about 1 GB bigger; leave it out with `--build-arg WITH_ESP32=0` if you don't need it.
 
 ## API
 
-`POST /build` with `{ "board": "uno", "code": "..." }`. Boards: `uno`, `nano`, `nano-old`, `pico`, `pico2`.
+`POST /build` with `{ "board": "uno", "code": "..." }`. Boards: `uno`, `nano`, `nano-old`, `mega`, `esp32`, `pico`, `pico2`. ESP32 builds return `sketch.ino.merged.bin`, one image to write at address 0.
 
 - Success: `{ "ok": true, "filename": "sketch.ino.hex", "artifact": "<base64>", "log": "..." }`
 - Compile error: `{ "ok": false, "error": "The code didn't compile.", "log": "sketch.ino:3:5: error: ..." }`
@@ -27,10 +27,11 @@ Building the image takes several minutes, because it compiles the Pico project o
 | `PORT` | `8080` | |
 | `ALLOWED_ORIGINS` | `*` | Comma-separated origins allowed to call the server. Set it to where the app is hosted. |
 | `MAX_RUNNING` | `2` | Builds that run at the same time; the rest wait. |
+| `BUILDS_PER_MINUTE` | `12` | Builds one address may start in a minute. |
 
 ## Hosting
 
-Any host that runs a Docker image from this folder works, for example Render (New → Web Service → Docker, root directory `server`) or Fly.io (`fly launch` in this folder). Give it at least 1 GB of memory. Free plans usually sleep when idle, so the first build after a break can take a minute.
+Any host that runs a Docker image from this folder works, for example Render (New → Web Service → Docker, root directory `server`) or Fly.io (`fly launch` in this folder). Give it at least 1 GB of memory, or 2 GB with the ESP32 core, whose builds are heavier. Free plans usually sleep when idle, so the first build after a break can take a minute.
 
 ## Safety
 

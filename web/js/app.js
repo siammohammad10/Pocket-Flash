@@ -1,14 +1,16 @@
 // PocketFlash: the page's behavior. Picks a board, edits code, builds it on the server,
 // flashes it over USB, and runs a serial monitor.
 
-import { BOARDS, boardById } from './boards.js';
+import { BOARDS, boardById, examplesFor } from './boards.js';
 import { EXAMPLES } from './examples.js';
 import { Editor } from './editor.js';
 import { buildOnServer, BuildError } from './build.js';
 import { parseIntelHex } from './flash/intelhex.js';
 import { flashStk500v1 } from './flash/stk500v1.js';
+import { flashStk500v2 } from './flash/stk500v2.js';
+import { flashEsp32 } from './flash/esp32.js';
 import { flashUf2 } from './flash/picoboot.js';
-import { openSerial, openPicoboot, serialMethod, hasWebUsb, hasWebSerial, isAndroid, cancelled } from './usb/connect.js';
+import { openSerial, openPicoboot, rebootPicoIntoBootsel, serialMethod, hasWebUsb, hasWebSerial, isAndroid, cancelled } from './usb/connect.js';
 
 const $ = sel => document.querySelector(sel);
 const app = $('.app');
@@ -105,7 +107,7 @@ const boardSelect = $('#board');
 boardSelect.innerHTML = BOARDS.map(b => `<option value="${b.id}">${b.name}</option>`).join('');
 
 const editor = new Editor($('#editor'), {
-  onChange: value => store.set('code.' + board.language, value),
+  onChange: value => store.set('code.' + examplesFor(board), value),
 });
 
 function codeHash(text) {
@@ -115,35 +117,37 @@ function codeHash(text) {
 }
 
 function selectBoard(id) {
-  const previousLanguage = board.language;
+  const previousKind = examplesFor(board);
   board = boardById(id);
+  const kind = examplesFor(board);
   boardSelect.value = board.id;
   store.set('board', board.id);
   $('#hint').textContent = board.connect;
   $('#lang').textContent = board.language === 'arduino' ? 'Arduino sketch' : 'C with the Pico SDK';
-  $('#baud').value = String(board.language === 'arduino' ? 9600 : 115200);
-  const examples = EXAMPLES[board.language];
+  $('#baud').value = String(board.monitorBaud);
+  const examples = EXAMPLES[kind];
   $('#examples').innerHTML =
     '<option value="">Examples…</option>' + examples.map((e, i) => `<option value="${i}">${e.name}</option>`).join('');
-  if (previousLanguage !== board.language || !editor.value) {
-    editor.value = store.get('code.' + board.language, examples[0].code);
+  if (previousKind !== kind || !editor.value) {
+    editor.value = store.get('code.' + kind, examples[0].code);
   }
   $('#flash-file-input').accept = board.fileTypes.join(',');
 }
 
 boardSelect.addEventListener('change', () => selectBoard(boardSelect.value));
 selectBoard(board.id);
-editor.value = store.get('code.' + board.language, EXAMPLES[board.language][0].code);
+editor.value = store.get('code.' + examplesFor(board), EXAMPLES[examplesFor(board)][0].code);
 
 $('#examples').addEventListener('change', e => {
-  const example = EXAMPLES[board.language][e.target.value];
+  const kind = examplesFor(board);
+  const example = EXAMPLES[kind][e.target.value];
   e.target.value = '';
   if (!example) return;
-  const saved = store.get('code.' + board.language, '');
-  const isExample = EXAMPLES[board.language].some(x => x.code === editor.value);
+  const saved = store.get('code.' + kind, '');
+  const isExample = EXAMPLES[kind].some(x => x.code === editor.value);
   if (saved && !isExample && editor.value.trim() && !confirm(`Replace your code with the "${example.name}" example?`)) return;
   editor.value = example.code;
-  store.set('code.' + board.language, example.code);
+  store.set('code.' + kind, example.code);
 });
 
 $('#save-code').addEventListener('click', () => {
@@ -160,7 +164,7 @@ $('#open-code-input').addEventListener('change', async e => {
   e.target.value = '';
   if (!file) return;
   editor.value = await file.text();
-  store.set('code.' + board.language, editor.value);
+  store.set('code.' + examplesFor(board), editor.value);
 });
 
 /* ---------- Building ---------- */
@@ -241,6 +245,11 @@ async function connectForFlash() {
     board.method === 'picoboot' ? openPicoboot({ ask }) : openSerial({ baudRate: board.baud, method, ask });
   let conn = await open(false);
   if (conn) return conn;
+  if (board.method === 'picoboot') {
+    // A Pico running a program from PocketFlash can be restarted into BOOTSEL without touching the button.
+    conn = await rebootPicoIntoBootsel({ log: t => log(t) });
+    if (conn) return conn;
+  }
   const text =
     board.method === 'picoboot'
       ? 'Hold BOOTSEL on the Pico while you plug it in, then tap Choose board and pick "RP2 Boot".'
@@ -253,7 +262,7 @@ async function connectForFlash() {
 /* ---------- Flashing ---------- */
 
 async function flash(bytes, filename) {
-  if (monitor && board.method === 'stk500v1') await closeMonitor('Monitor closed so the board can be flashed.');
+  if (monitor) await closeMonitor('Monitor closed so the board can be flashed.');
   let conn;
   try {
     conn = await connectForFlash();
@@ -273,16 +282,20 @@ async function flash(bytes, filename) {
   status('Flashing…');
   const onProgress = (fraction, label) => progress(fraction, label);
   try {
-    if (board.method === 'stk500v1') {
+    const opts = { onProgress, log: t => log(t) };
+    if (board.method === 'stk500v1' || board.method === 'stk500v2') {
       const text = new TextDecoder().decode(bytes);
-      const { data } = parseIntelHex(text, { maxSize: 64 * 1024 });
-      await flashStk500v1(conn, data, board, { onProgress, log: t => log(t) });
+      const { data } = parseIntelHex(text, { maxSize: 256 * 1024 });
+      await (board.method === 'stk500v1' ? flashStk500v1 : flashStk500v2)(conn, data, board, opts);
+    } else if (board.method === 'esp32') {
+      await flashEsp32(conn, bytes, board, opts);
     } else {
-      await flashUf2(conn, bytes, { onProgress, log: t => log(t) });
+      await flashUf2(conn, bytes, opts);
     }
     log('Flashed and checked', 'ok');
     status('Flashed', 'ok');
     if (board.method === 'picoboot') log('The Pico restarted. To see its output, open the Monitor tab and tap Connect.', 'dim');
+    if (board.method === 'esp32') log(`To see its output, open the Monitor tab and connect at ${board.monitorBaud} baud.`, 'dim');
     return true;
   } finally {
     progress(null);
@@ -438,7 +451,7 @@ function checkSupport() {
       'Use Chrome on Android, or Chrome or Edge on a computer. Safari and iPhones don\'t support it.';
   } else if (!settings.server) {
     notice.hidden = false;
-    notice.textContent = 'No build server is set yet, so Build is off. Add one in Settings, or flash a .hex or .uf2 file you already have.';
+    notice.textContent = 'No build server is set yet, so Build is off. Add one in Settings, or flash a .hex, .bin or .uf2 file you already have.';
   }
   if (isAndroid() && !hasWebUsb()) notice.textContent += ' Update Chrome to get WebUSB.';
 }

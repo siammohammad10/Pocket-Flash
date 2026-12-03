@@ -1,10 +1,13 @@
-# PocketFlash build server: Node plus the Arduino AVR and Raspberry Pi Pico toolchains.
+# PocketFlash build server: Node plus the Arduino AVR, ESP32 and Raspberry Pi Pico toolchains.
+# The ESP32 core adds about 1 GB; build with --build-arg WITH_ESP32=0 to leave it out.
 #   docker build -t pocketflash-server server/
 #   docker run -p 8080:8080 pocketflash-server
 FROM node:22-bookworm-slim
 
 ARG ARDUINO_CLI_VERSION=1.1.1
 ARG ARDUINO_AVR_VERSION=1.8.6
+ARG ARDUINO_ESP32_VERSION=3.0.7
+ARG WITH_ESP32=1
 ARG PICO_SDK_VERSION=2.1.1
 ARG PICOTOOL_VERSION=2.1.1
 
@@ -32,7 +35,12 @@ RUN useradd --create-home --shell /usr/sbin/nologin builder
 USER builder
 WORKDIR /home/builder
 
-RUN arduino-cli core update-index && arduino-cli core install "arduino:avr@${ARDUINO_AVR_VERSION}"
+ENV ESP32_INDEX=https://espressif.github.io/arduino-esp32/package_esp32_index.json
+RUN arduino-cli core update-index --additional-urls "$ESP32_INDEX" \
+    && arduino-cli core install "arduino:avr@${ARDUINO_AVR_VERSION}" \
+    && if [ "$WITH_ESP32" = 1 ]; then \
+         arduino-cli core install --additional-urls "$ESP32_INDEX" "esp32:esp32@${ARDUINO_ESP32_VERSION}"; \
+       fi
 
 COPY --chown=builder:builder pico-template /opt/pocketflash-src/pico-template
 COPY --chown=builder:builder prepare-pico.sh /opt/pocketflash-src/prepare-pico.sh
@@ -45,6 +53,7 @@ RUN /opt/pocketflash-src/prepare-pico.sh /opt/pocketflash/pico /opt/picotool/pic
 RUN mkdir -p /tmp/warm/sketch \
     && printf 'void setup(){}\nvoid loop(){}\n' > /tmp/warm/sketch/sketch.ino \
     && arduino-cli compile --fqbn arduino:avr:uno /tmp/warm/sketch \
+    && if [ "$WITH_ESP32" = 1 ]; then arduino-cli compile --fqbn esp32:esp32:esp32 /tmp/warm/sketch; fi \
     && rm -rf /tmp/warm
 
 COPY --chown=builder:builder server.js /opt/pocketflash-src/server.js

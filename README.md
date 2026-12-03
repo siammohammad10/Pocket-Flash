@@ -4,17 +4,17 @@
 
 Write code for a microcontroller on your phone, plug the board in with a USB-C cable, and flash it. PocketFlash is a web app that talks to boards over USB straight from the browser, so it works in Chrome on Android and on a laptop, with nothing to install.
 
-> **Status:** Phase 1 is written. Building works for Arduino Uno, Nano and Raspberry Pi Pico boards, and the flashers and USB drivers pass tests against software models of the bootloaders. It has **not been tried on real boards yet**; that's the next step.
+> **Status:** Phases 1 and most of 2 are written. Building works for Arduino Uno, Nano, Mega, ESP32 and Raspberry Pi Pico boards, and the flashers and USB drivers pass tests against software models of the bootloaders. It has **not been tried on real boards yet**; that's the next step.
 
 ## What works so far
 
 | | |
 | --- | --- |
-| **Boards** | Arduino Uno, Arduino Nano (new and old bootloader), Raspberry Pi Pico, Raspberry Pi Pico 2 |
-| **Code** | An editor with examples for each board. Arduino sketches, or C with the Pico SDK. Your code is saved in the browser. |
-| **Build** | Sends the code to a build server, which compiles it with arduino-cli or the Pico SDK and sends back a `.hex` or `.uf2`. Compiler errors show with their line numbers. |
-| **Flash** | Arduino: resets the board into its bootloader and writes the program page by page, then reads it back to check it. Pico: writes straight through the chip's USB boot interface, checks it, and restarts the board. |
-| **Flash a file** | Flash a `.hex` or `.uf2` you already have, with no build server needed. |
+| **Boards** | Arduino Uno, Arduino Nano (new and old bootloader), Arduino Mega 2560, ESP32 Dev Module, Raspberry Pi Pico, Raspberry Pi Pico 2 |
+| **Code** | An editor with examples for each board: blink, serial, PWM, analog input, an I²C scanner, and a Wi-Fi scan on the ESP32. Arduino sketches, or C with the Pico SDK. Your code is saved in the browser. |
+| **Build** | Sends the code to a build server, which compiles it with arduino-cli or the Pico SDK and sends back a `.hex`, `.bin` or `.uf2`. Compiler errors show with their line numbers. |
+| **Flash** | Arduino: resets the board into its bootloader and writes the program page by page, then reads it back to check it. ESP32: resets into the ROM bootloader, sends the image compressed, and checks it with MD5. Pico: writes straight through the chip's USB boot interface, checks it, and restarts the board. A Pico already running a PocketFlash program is restarted into BOOTSEL for you. |
+| **Flash a file** | Flash a `.hex`, `.bin` (ESP32 merged image) or `.uf2` you already have, with no build server needed. |
 | **Serial monitor** | Read what the board prints and send it text, at the usual baud rates. |
 | **Phone and laptop** | One panel at a time with tabs on a phone, side by side on a wider screen. Light and dark themes follow the device. |
 
@@ -27,7 +27,8 @@ You need Chrome on Android, or Chrome or Edge on a computer. Safari and iPhones 
 3. Write code or pick an example, then tap **Build and flash**.
 4. Plug the board in when asked:
    - **Arduino:** plug it in normally. On a phone you need a USB-C OTG adapter or cable.
-   - **Pico:** hold the BOOTSEL button while you plug it in, then let go.
+   - **ESP32:** plug it in normally. If the bootloader doesn't answer, hold the BOOT button while you tap Flash and let go once it starts writing.
+   - **Pico:** the first time, hold the BOOTSEL button while you plug it in, then let go. After that, if the Pico is running a program with USB serial on (any example here), PocketFlash restarts it into BOOTSEL by itself.
 5. Tap **Choose board** and pick it from the list. After the first time, PocketFlash remembers it.
 6. Open the **Monitor** tab and tap **Connect** to see what your program prints. A Pico appears as a new device after it restarts, so you choose it once more.
 
@@ -38,8 +39,9 @@ You need Chrome on Android, or Chrome or Edge on a computer. Safari and iPhones 
 ┌───────────────────────────────┐               ┌───────────────────────────┐
 │ Editor, board picker          │  source code  │ arduino-cli + AVR core    │
 │                               │ ────────────► │ Pico SDK + arm-none-eabi  │
-│ USB                           │               │ 2-minute limit per build, │
-│  ├ Android: WebUSB with       │   .hex/.uf2   │ runs as a normal user,    │
+│ USB                           │               │ ESP32 core (arduino-esp32)│
+│                               │ .hex/.bin/.uf2│ 2-minute limit per build, │
+│  ├ Android: WebUSB with       │               │ runs as a normal user,    │
 │  │  PocketFlash's own drivers │ ◄──────────── │ no secrets in the image   │
 │  │  (CDC-ACM, CH340, CP210x,  │               └───────────────────────────┘
 │  │   FTDI)                    │
@@ -54,7 +56,9 @@ You need Chrome on Android, or Chrome or Edge on a computer. Safari and iPhones 
 
 - **Why its own USB drivers.** On Android, Chrome hands the app the raw USB device, so PocketFlash has to speak each USB-serial chip's language: the standard CDC-ACM class (Uno R3, a running Pico), WCH CH340 (most Nano clones), Silicon Labs CP210x and FTDI. The request sequences follow the Linux kernel drivers. On a laptop the operating system already drives those chips, so PocketFlash uses Web Serial instead.
 - **Arduino flashing** uses STK500 version 1, the protocol avrdude speaks to the Optiboot bootloader: reset by toggling DTR, sync, check the chip's signature, then load-address and program-page for each 128-byte page, then read every page back.
-- **Pico flashing** uses PICOBOOT, the boot ROM's USB interface: exclusive access, leave XIP mode, erase 4 KB sectors, write 256-byte pages, read back, reboot. It reads the UF2 the Pico SDK makes, and skips the extra block the SDK adds for the RP2350.
+- **Arduino Mega flashing** uses STK500 version 2, which the Mega's bootloader speaks: framed, checksummed messages, 256-byte pages, and an extended address for flash above 128 KB.
+- **ESP32 flashing** speaks the ROM bootloader's serial protocol, the one esptool uses: the board's DTR and RTS lines drive EN and IO0 through two transistors, so toggling them restarts the chip into its bootloader. PocketFlash syncs, checks which chip it is, switches to 460800 baud where the USB driver allows it, sends the image zlib-compressed in 1 KB blocks, and compares the flash's MD5 with the image's before restarting the board. The server sends one merged image (bootloader, partition table and app) that goes at address 0.
+- **Pico flashing** uses PICOBOOT, the boot ROM's USB interface: exclusive access, leave XIP mode, erase 4 KB sectors, write 256-byte pages, read back, reboot. It reads the UF2 the Pico SDK makes, and skips the extra block the SDK adds for the RP2350. A running Pico SDK program with USB serial has a small reset interface; PocketFlash sends it the request picotool uses to restart the Pico into BOOTSEL.
 - **Builds.** The server keeps one ready-made Pico project per board, so a build only recompiles your `main.c` and relinks, which takes well under a second. Arduino builds use arduino-cli with a warm cache.
 
 ## Tests
@@ -63,9 +67,9 @@ You need Chrome on Android, or Chrome or Edge on a computer. Safari and iPhones 
 npm test
 ```
 
-The flashers are tested against software models of an Arduino's Optiboot bootloader and the Pico's boot ROM, which check the commands the same way the real ones do: wrong signatures, data that doesn't read back, Pico files on a Pico 2, unerased flash, page alignment. The USB drivers are checked against register values captured from the Linux drivers. The Pico side was also checked with real UF2 files from the Pico SDK.
+The flashers are tested against software models of the Arduino Optiboot and Mega bootloaders, the ESP32's ROM loader and the Pico's boot ROM, which check the commands the same way the real ones do: wrong signatures, bad checksums, data that doesn't read back, the wrong ESP32 variant, Pico files on a Pico 2, unerased flash, page alignment. The USB drivers are checked against register values captured from the Linux drivers. The Pico side was also checked with real UF2 files from the Pico SDK.
 
-On GitHub, CI builds the server's Docker image and compiles Blink for every board, including a deliberate compile error to check the error comes back with its line number.
+On GitHub, CI builds the server's Docker image, compiles Blink for every board and every example the app offers, and sends a deliberate compile error to check the error comes back with its line number.
 
 ## Running a build server
 
@@ -92,9 +96,13 @@ Then open http://localhost:5173. USB access needs `https://` or `localhost`, so 
 web/                     the app (plain HTML, CSS and JavaScript modules, no build step)
   js/app.js              the page: boards, editor, build, flash, monitor
   js/boards.js           the boards and their settings
+  js/examples.js         starter programs for each kind of board
   js/usb/drivers.js      WebUSB drivers: CDC-ACM, CH340, CP210x, FTDI
   js/usb/connect.js      choosing a device; Web Serial on laptops
-  js/flash/stk500v1.js   Arduino bootloader protocol
+  js/flash/stk500v1.js   Arduino Uno and Nano bootloader protocol
+  js/flash/stk500v2.js   Arduino Mega bootloader protocol
+  js/flash/esp32.js      ESP32 ROM bootloader protocol
+  js/flash/md5.js        MD5, to check what the ESP32 wrote
   js/flash/intelhex.js   .hex files
   js/flash/picoboot.js   Pico boot ROM protocol
   js/flash/uf2.js        .uf2 files
@@ -114,10 +122,11 @@ tests/                   unit tests, with models of the bootloaders
 - [ ] Tested on real boards from an Android phone
 
 **Phase 2: ESP32 and projects**
-- [ ] ESP32 flashing
-- [ ] Arduino Mega (STK500v2)
-- [ ] Reboot a running Pico into BOOTSEL without pressing the button
-- [ ] More examples for each board (PWM, analog input, I²C)
+- [x] ESP32 flashing (original ESP32 with a USB-serial chip)
+- [x] Arduino Mega (STK500v2)
+- [x] Reboot a running Pico into BOOTSEL without pressing the button
+- [x] More examples for each board (PWM, analog input, I²C)
+- [ ] ESP32-S3 and ESP32-C3
 - [ ] Save projects; open and push them to GitHub
 
 **Phase 3: FPGA**
@@ -132,7 +141,7 @@ tests/                   unit tests, with models of the bootloaders
 
 ## Risks I already know about
 
-- **Resetting into the bootloader** depends on DTR and RTS timing, which differs between boards and clones.
+- **Resetting into the bootloader** depends on DTR and RTS timing, which differs between boards and clones. Some ESP32 boards need the BOOT button held.
 - **The build server compiles code from strangers.** Builds run as an unprivileged user with a time limit and a per-address rate limit, and nothing secret goes in the image, but a public server should also sit behind a host with memory and CPU limits.
 - **MSP430 through the LaunchPad's built-in programmer** may not be possible without TI's closed library.
 

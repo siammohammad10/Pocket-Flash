@@ -6,7 +6,8 @@
 
 import { ByteQueue, hex } from '../bytes.js';
 import { driverFor, USB_FILTERS } from './drivers.js';
-import { Picoboot, RP_VENDOR, BOOT_PRODUCT, chipOf } from '../flash/picoboot.js';
+import { Picoboot, RP_VENDOR, BOOT_PRODUCT, chipOf, requestBootsel } from '../flash/picoboot.js';
+import { sleep } from '../bytes.js';
 
 export const isAndroid = () => /Android/i.test(navigator.userAgent);
 export const hasWebUsb = () => 'usb' in navigator;
@@ -129,6 +130,31 @@ export async function openPicoboot({ ask }) {
   const pb = new Picoboot(device);
   await pb.open();
   return pb;
+}
+
+/**
+ * If a Pico this site already knows is running a program with USB serial, reboots it into BOOTSEL
+ * and waits for it to come back. Returns the opened Picoboot, or null if that wasn't possible.
+ */
+export async function rebootPicoIntoBootsel({ log = () => {}, timeoutMs = 6000 } = {}) {
+  if (!hasWebUsb()) return null;
+  const running = (await navigator.usb.getDevices()).filter(d => d.vendorId === RP_VENDOR && !chipOf(d));
+  let asked = false;
+  for (const device of running) {
+    if (await requestBootsel(device)) {
+      asked = true;
+      log('Asked the running Pico to restart in BOOTSEL mode');
+      break;
+    }
+  }
+  if (!asked) return null;
+  const until = Date.now() + timeoutMs;
+  while (Date.now() < until) {
+    await sleep(300);
+    const pb = await openPicoboot({ ask: false }).catch(() => null);
+    if (pb) return pb;
+  }
+  return null;
 }
 
 /** True when the browser was asked to pick a device and the user closed the picker. */

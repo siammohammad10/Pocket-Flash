@@ -11,6 +11,7 @@
 //   ALLOWED_ORIGINS   comma-separated origins allowed to call the server, or * (default)
 //   PICO_WORK         folder with the prepared Pico projects (see prepare-pico.sh)
 //   ARDUINO_CLI       path to arduino-cli (default: arduino-cli)
+//   BUILDS_PER_MINUTE builds one address may start in a minute (default 12)
 
 import http from 'node:http';
 import { spawn } from 'node:child_process';
@@ -27,12 +28,14 @@ const MAX_CODE = 200 * 1024; // bytes of source code
 const MAX_LOG = 64 * 1024; // bytes of compiler output sent back
 const BUILD_TIMEOUT = 120 * 1000;
 const MAX_RUNNING = Number(process.env.MAX_RUNNING || 2);
-const RATE = { builds: 12, perMs: 60 * 1000 }; // per client address
+const RATE = { builds: Number(process.env.BUILDS_PER_MINUTE || 12), perMs: 60 * 1000 }; // per client address
 
 export const TARGETS = {
   uno: { kind: 'arduino', fqbn: 'arduino:avr:uno' },
   nano: { kind: 'arduino', fqbn: 'arduino:avr:nano:cpu=atmega328' },
   'nano-old': { kind: 'arduino', fqbn: 'arduino:avr:nano:cpu=atmega328old' },
+  mega: { kind: 'arduino', fqbn: 'arduino:avr:mega:cpu=atmega2560' },
+  esp32: { kind: 'arduino', fqbn: 'esp32:esp32:esp32', output: 'esp32' },
   pico: { kind: 'pico', sdkBoard: 'pico' },
   pico2: { kind: 'pico', sdkBoard: 'pico2' },
 };
@@ -98,11 +101,59 @@ async function buildArduino(target, code) {
     const log = cleanLog(result.output, [[sketchDir + path.sep, ''], [sketchDir, 'sketch'], [dir, '']]);
     if (result.timedOut) return { ok: false, error: 'The build took too long and was stopped.', log };
     if (result.code !== 0) return { ok: false, error: "The code didn't compile.", log };
+    if (target.output === 'esp32') return { ok: true, filename: 'sketch.ino.merged.bin', bytes: await esp32Image(out, path.join(dir, 'build')), log };
     const hex = await readFile(path.join(out, 'sketch.ino.hex'));
     return { ok: true, filename: 'sketch.ino.hex', bytes: hex, log };
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
+}
+
+// The ESP32 needs its second-stage bootloader, partition table and app written at fixed addresses.
+// arduino-esp32 3.x merges them into one image that starts at 0x0; older cores leave the pieces.
+export const ESP32_LAYOUT = [
+  ['sketch.ino.bootloader.bin', 0x1000],
+  ['sketch.ino.partitions.bin', 0x8000],
+  ['boot_app0.bin', 0xe000],
+  ['sketch.ino.bin', 0x10000],
+];
+
+async function firstFile(...candidates) {
+  for (const file of candidates) {
+    try {
+      return await readFile(file);
+    } catch {
+      // try the next place
+    }
+  }
+  return null;
+}
+
+async function esp32Image(out, build) {
+  const merged = await firstFile(path.join(out, 'sketch.ino.merged.bin'), path.join(build, 'sketch.ino.merged.bin'));
+  if (merged) return trimErased(merged);
+  const parts = [];
+  for (const [name, offset] of ESP32_LAYOUT) {
+    const bytes = await firstFile(path.join(out, name), path.join(build, name));
+    if (bytes) parts.push([bytes, offset]);
+    else if (name !== 'boot_app0.bin') throw new Error(`The ESP32 build has no ${name}`);
+  }
+  return mergeImage(parts);
+}
+
+/** Lays out [bytes, offset] pairs in one image starting at 0, with 0xFF (erased flash) in the gaps. */
+export function mergeImage(parts) {
+  const end = Math.max(...parts.map(([b, o]) => o + b.length));
+  const image = Buffer.alloc(end, 0xff);
+  for (const [bytes, offset] of parts) bytes.copy(image, offset);
+  return image;
+}
+
+/** Drops trailing 0xFF, which some tools pad up to the flash size. Erased flash reads 0xFF anyway. */
+export function trimErased(image) {
+  let end = image.length;
+  while (end > 0 && image[end - 1] === 0xff) end--;
+  return image.subarray(0, Math.ceil(end / 4) * 4);
 }
 
 // Each Pico board has one prepared project; builds for the same board take turns,
