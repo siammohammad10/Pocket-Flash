@@ -5,7 +5,7 @@
 // the Web Serial API there instead. Picos in BOOTSEL mode always go through WebUSB.
 
 import { ByteQueue, hex } from '../bytes.js';
-import { driverFor, USB_FILTERS } from './drivers.js';
+import { driverFor, USB_FILTERS, FtdiMpsse } from './drivers.js';
 import { Picoboot, RP_VENDOR, BOOT_PRODUCT, chipOf, requestBootsel } from '../flash/picoboot.js';
 import { sleep } from '../bytes.js';
 
@@ -116,6 +116,26 @@ export async function openSerial({ baudRate, method, ask }) {
     return conn;
   }
   throw new Error('This browser can\'t reach USB devices. Use Chrome on Android, or Chrome or Edge on a computer.');
+}
+
+/** Opens an FPGA board's FTDI chip in MPSSE mode, always through WebUSB. Same `ask` rule as openSerial. */
+export async function openMpsse({ ask }) {
+  if (!hasWebUsb()) throw new Error("This browser doesn't support WebUSB. Use Chrome on Android, or Chrome or Edge on a computer.");
+  const known = (await navigator.usb.getDevices()).filter(d => FtdiMpsse.matches(d));
+  let device = known[0];
+  if (!device && ask) {
+    device = await navigator.usb.requestDevice({
+      filters: [
+        { vendorId: 0x0403, productId: 0x6010 }, // FT2232H, on the iCEBreaker
+        { vendorId: 0x0403, productId: 0x6014 }, // FT232H, on the UPduino
+        { vendorId: 0x0403, productId: 0x6011 }, // FT4232H
+      ],
+    });
+  }
+  if (!device) return null;
+  const conn = new FtdiMpsse(device);
+  await conn.open();
+  return conn;
 }
 
 /** Opens a Pico in BOOTSEL mode. Same `ask` rule as openSerial. */

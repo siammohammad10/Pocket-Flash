@@ -330,6 +330,53 @@ export class Ftdi extends UsbSerial {
   }
 }
 
+/**
+ * An FTDI port switched to MPSSE, its SPI/JTAG engine, for flashing FPGA boards. Uses port A, as iceprog does.
+ * Only chips with MPSSE work: FT2232H (iCEBreaker), FT232H (UPduino), FT4232H and FT2232C/D.
+ */
+export class FtdiMpsse extends Ftdi {
+  static matches(device) {
+    return device.vendorId === 0x0403 && [0x6010, 0x6011, 0x6014].includes(device.productId);
+  }
+
+  async open() {
+    const d = this.device;
+    if (!d.opened) await d.open();
+    if (!d.configuration) await d.selectConfiguration(1);
+    this.interfaceNumber = d.configuration.interfaces[0].interfaceNumber;
+    try {
+      await d.claimInterface(this.interfaceNumber);
+    } catch {
+      throw new Error(
+        "Couldn't take over the board's USB chip; the computer's own FTDI driver has it. On a phone this doesn't happen. " +
+          'On a computer, see "Flashing FPGA boards from a computer" in the README.',
+      );
+    }
+    this.endpoints(this.interfaceNumber);
+    this.type = Ftdi.chipType(d);
+    this.chip = `${this.type} MPSSE`;
+    this.highSpeed = Ftdi.isHighSpeed(this.type);
+    this.port = this.interfaceNumber + 1;
+    const out = (request, value) => this.control('vendor', 'device', request, value, this.port);
+    await out(0x00, 0x0000); // reset
+    await out(0x00, 0x0001); // clear what the chip has received
+    await out(0x00, 0x0002); // clear what it was about to send
+    await out(0x09, 1); // latency timer 1 ms
+    await out(0x0b, 0x0000); // bit mode: reset
+    await out(0x0b, 0x02ff); // bit mode: MPSSE, all pins under its control
+    this.startReading();
+  }
+
+  async close() {
+    try {
+      await this.control('vendor', 'device', 0x0b, 0x0000, this.port); // back to a normal serial port
+    } catch {
+      // the board may already be gone
+    }
+    await super.close();
+  }
+}
+
 export const DRIVERS = [Ch34x, Cp210x, Ftdi, CdcAcm];
 
 /** Picks the driver for a WebUSB device, or null if none fits. */

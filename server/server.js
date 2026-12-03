@@ -11,6 +11,7 @@
 //   ALLOWED_ORIGINS   comma-separated origins allowed to call the server, or * (default)
 //   PICO_WORK         folder with the prepared Pico projects (see prepare-pico.sh)
 //   ARDUINO_CLI       path to arduino-cli (default: arduino-cli)
+//   ICE40_PCF         folder with the iCE40 boards' pin files (default: ./ice40 next to this file)
 //   BUILDS_PER_MINUTE builds one address may start in a minute (default 12)
 
 import http from 'node:http';
@@ -23,6 +24,7 @@ const PORT = Number(process.env.PORT || 8080);
 const ALLOWED = (process.env.ALLOWED_ORIGINS || '*').split(',').map(s => s.trim()).filter(Boolean);
 const PICO_WORK = process.env.PICO_WORK || '/opt/pocketflash/pico';
 const ARDUINO_CLI = process.env.ARDUINO_CLI || 'arduino-cli';
+const ICE40_PCF = process.env.ICE40_PCF || path.join(path.dirname(new URL(import.meta.url).pathname), 'ice40');
 
 const MAX_CODE = 200 * 1024; // bytes of source code
 const MAX_LOG = 64 * 1024; // bytes of compiler output sent back
@@ -39,6 +41,8 @@ export const TARGETS = {
   esp32s3: { kind: 'arduino', fqbn: 'esp32:esp32:esp32s3:CDCOnBoot=cdc', output: 'esp32', bootloaderAt: 0x0 },
   esp32c3: { kind: 'arduino', fqbn: 'esp32:esp32:esp32c3:CDCOnBoot=cdc', output: 'esp32', bootloaderAt: 0x0 },
   'esp32c3-uart': { kind: 'arduino', fqbn: 'esp32:esp32:esp32c3', output: 'esp32', bootloaderAt: 0x0 },
+  icebreaker: { kind: 'ice40', device: '--up5k', package: 'sg48', pcf: 'icebreaker.pcf' },
+  upduino3: { kind: 'ice40', device: '--up5k', package: 'sg48', pcf: 'upduino3.pcf' },
   pico: { kind: 'pico', sdkBoard: 'pico' },
   pico2: { kind: 'pico', sdkBoard: 'pico2' },
 };
@@ -162,6 +166,71 @@ export function trimErased(image) {
   return image.subarray(0, Math.ceil(end / 4) * 4);
 }
 
+// iCE40 FPGAs: Yosys turns the Verilog into a netlist, nextpnr places and routes it using the board's
+// pin file, and icepack writes the bitstream that goes into the board's SPI flash.
+async function buildIce40(target, code) {
+  const dir = await mkdtemp(path.join(tmpdir(), 'pf-'));
+  try {
+    await writeFile(path.join(dir, 'top.v'), code);
+    const clean = text => cleanLog(text, [[dir + path.sep, ''], [dir, '']]);
+    const fail = (result, log) => ({
+      ok: false,
+      error: result.timedOut ? 'The build took too long and was stopped.' : "The design didn't build.",
+      log: clean(log),
+    });
+
+    const synth = await run('yosys', ['-q', '-p', 'read_verilog -sv top.v; synth_ice40 -top top -json top.json'], { cwd: dir });
+    if (synth.code !== 0) {
+      const hint = /Module `top' not found/.test(synth.output) ? '\nName your top-level module "top".' : '';
+      return fail(synth, synth.output.trim() + hint);
+    }
+
+    const pnr = await run(
+      'nextpnr-ice40',
+      [target.device, '--package', target.package, '--pcf', path.join(ICE40_PCF, target.pcf), '--json', 'top.json', '--asc', 'top.asc'],
+      { cwd: dir },
+    );
+    if (pnr.code !== 0) {
+      const errors = pnr.output.split('\n').filter(l => /ERROR/.test(l));
+      const hint = errors.some(l => /unconstrained in PCF/.test(l))
+        ? "\nEvery port of the top module needs a pin. Use the board's pin names, like the examples do."
+        : '';
+      return fail(pnr, (errors.join('\n') || pnr.output.slice(-4000)) + hint);
+    }
+
+    const pack = await run('icepack', ['top.asc', 'top.bin'], { cwd: dir });
+    if (pack.code !== 0) return fail(pack, pack.output);
+    return { ok: true, filename: 'top.bin', bytes: await readFile(path.join(dir, 'top.bin')), log: clean(ice40Summary(synth.output + pnr.output)) };
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
+/** The lines worth showing from a successful build: warnings, how much of the chip is used, and timing. */
+export function ice40Summary(log) {
+  const lines = log.split('\n');
+  const keep = [];
+  const used = lines.filter(l => /^Info:\s+(ICESTORM_LC|ICESTORM_RAM|SB_IO|ICESTORM_DSP|ICESTORM_SPRAM):/.test(l));
+  // nextpnr prints the utilisation twice (before and after packing); the last set is the final one
+  const final = used.slice(-new Set(used.map(l => l.split(':')[1])).size);
+  for (const l of final) {
+    const m = l.match(/(ICESTORM_LC|ICESTORM_RAM|SB_IO|ICESTORM_DSP|ICESTORM_SPRAM):\s+(\d+)\/\s*(\d+)/);
+    if (m && (m[2] !== '0' || m[1] === 'ICESTORM_LC')) {
+      const name = { ICESTORM_LC: 'Logic cells', ICESTORM_RAM: 'Block RAM', SB_IO: 'IO pins', ICESTORM_DSP: 'DSP blocks', ICESTORM_SPRAM: 'SPRAM' }[m[1]];
+      keep.push(`${name}: ${m[2]} of ${m[3]}`);
+    }
+  }
+  // timing is reported after placement and again after routing; the last report per clock counts
+  const fmax = new Map();
+  for (const l of lines) {
+    const m = l.match(/Max frequency for clock '([^'$]*)[^']*': (.*)$/);
+    if (m) fmax.set(m[1], `Fastest clock for ${m[1]}: ${m[2]}`);
+  }
+  keep.push(...fmax.values());
+  const warnings = lines.filter(l => /^Warning:/.test(l) && !/unmatched constraint/.test(l));
+  return [...warnings, ...keep].join('\n');
+}
+
 // Each Pico board has one prepared project; builds for the same board take turns,
 // and only main.c changes, so a build recompiles one file and relinks.
 const picoLocks = new Map();
@@ -273,7 +342,8 @@ export async function handleBuild(body) {
 
   await slot();
   try {
-    const result = target.kind === 'arduino' ? await buildArduino(target, request.code) : await buildPico(target, request.code);
+    const build = { arduino: buildArduino, pico: buildPico, ice40: buildIce40 }[target.kind];
+    const result = await build(target, request.code);
     if (!result.ok) return [200, result];
     return [200, { ok: true, filename: result.filename, artifact: result.bytes.toString('base64'), log: result.log }];
   } finally {

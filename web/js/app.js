@@ -11,8 +11,9 @@ import { parseIntelHex } from './flash/intelhex.js';
 import { flashStk500v1 } from './flash/stk500v1.js';
 import { flashStk500v2 } from './flash/stk500v2.js';
 import { flashEsp32 } from './flash/esp32.js';
+import { flashIce40 } from './flash/iceprog.js';
 import { flashUf2 } from './flash/picoboot.js';
-import { openSerial, openPicoboot, rebootPicoIntoBootsel, serialMethod, hasWebUsb, hasWebSerial, isAndroid, cancelled } from './usb/connect.js';
+import { openSerial, openPicoboot, openMpsse, rebootPicoIntoBootsel, serialMethod, hasWebUsb, hasWebSerial, isAndroid, cancelled } from './usb/connect.js';
 
 const $ = sel => document.querySelector(sel);
 const app = $('.app');
@@ -141,7 +142,7 @@ function selectBoard(id, { fromProject = false } = {}) {
   boardSelect.value = board.id;
   store.set('board', board.id);
   $('#hint').textContent = board.connect;
-  $('#lang').textContent = board.language === 'arduino' ? 'Arduino sketch' : 'C with the Pico SDK';
+  $('#lang').textContent = { arduino: 'Arduino sketch', c: 'C with the Pico SDK', verilog: 'Verilog, top module "top"' }[board.language];
   $('#baud').value = String(board.monitorBaud);
   const examples = EXAMPLES[kind];
   $('#examples').innerHTML =
@@ -192,7 +193,8 @@ $('#examples').addEventListener('change', e => {
 
 $('#save-code').addEventListener('click', () => {
   const base = projects?.current ? projects.current.name.replace(/[^A-Za-z0-9_.-]+/g, '_') : 'sketch';
-  const name = board.language === 'arduino' ? `${base}.ino` : projects?.current ? `${base}.c` : 'main.c';
+  const ext = { arduino: 'ino', verilog: 'v', c: 'c' }[board.language];
+  const name = projects?.current ? `${base}.${ext}` : { arduino: 'sketch.ino', verilog: 'top.v', c: 'main.c' }[board.language];
   const url = URL.createObjectURL(new Blob([editor.value], { type: 'text/plain' }));
   const a = Object.assign(document.createElement('a'), { href: url, download: name });
   a.click();
@@ -283,7 +285,11 @@ function askToChoose(text) {
 async function connectForFlash() {
   const method = serialMethod(settings.method);
   const open = ask =>
-    board.method === 'picoboot' ? openPicoboot({ ask }) : openSerial({ baudRate: board.baud, method, ask });
+    board.method === 'picoboot'
+      ? openPicoboot({ ask })
+      : board.method === 'iceprog'
+        ? openMpsse({ ask })
+        : openSerial({ baudRate: board.baud, method, ask });
   let conn = await open(false);
   if (conn) return conn;
   if (board.method === 'picoboot') {
@@ -330,6 +336,8 @@ async function flash(bytes, filename) {
       await (board.method === 'stk500v1' ? flashStk500v1 : flashStk500v2)(conn, data, board, opts);
     } else if (board.method === 'esp32') {
       await flashEsp32(conn, bytes, board, opts);
+    } else if (board.method === 'iceprog') {
+      await flashIce40(conn, bytes, board, opts);
     } else {
       await flashUf2(conn, bytes, opts);
     }

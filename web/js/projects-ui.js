@@ -256,7 +256,7 @@ export function setupProjects(app) {
 
   function showTarget() {
     try {
-      const path = sourcePath($('#github-folder').value, app.kindOf(app.board()));
+      const path = sourcePath($('#github-folder').value, app.board().language);
       $('#github-target').textContent = `Saves as ${path}`;
     } catch {
       $('#github-target').textContent = '';
@@ -296,10 +296,9 @@ export function setupProjects(app) {
     const location = parseGitHubLocation($('#github-location').value);
     if (!location) throw new Error('Paste a GitHub link, like github.com/you/repo/tree/main/blink, or type owner/repo/folder.');
     const file = await github().open(location);
-    const isC = /\.c$/i.test(file.path);
+    const language = /\.c$/i.test(file.path) ? 'c' : /\.s?v$/i.test(file.path) ? 'verilog' : 'arduino';
     const board = app.board();
-    const language = isC ? 'c' : 'arduino';
-    const boardId = board.language === language ? board.id : isC ? 'pico' : 'uno';
+    const boardId = board.language === language ? board.id : { c: 'pico', verilog: 'icebreaker', arduino: 'uno' }[language];
     const parts = file.path.split('/');
     const name = parts.length > 1 ? parts[parts.length - 2] : parts[0].replace(/\.\w+$/, '');
     flush();
@@ -315,7 +314,10 @@ export function setupProjects(app) {
     app.editor.value = file.text;
     setCurrent(project);
     app.status(`Opened ${file.owner}/${file.repo}/${file.path}`, 'ok');
-    if (board.language !== language) app.log(`Switched to the ${app.board().name}, since ${file.path} is ${isC ? 'C for the Pico' : 'an Arduino sketch'}.`, 'dim');
+    if (board.language !== language) {
+      const what = { c: 'C for the Pico', verilog: 'Verilog', arduino: 'an Arduino sketch' }[language];
+      app.log(`Switched to the ${app.board().name}, since ${file.path} is ${what}.`, 'dim');
+    }
   }
 
   async function push() {
@@ -323,7 +325,7 @@ export function setupProjects(app) {
     if (!current) {
       // unsaved code becomes a project named after the folder it's pushed to
       const folder = $('#github-folder').value.split('/').filter(Boolean).pop();
-      sourcePath($('#github-folder').value, app.kindOf(app.board())); // checks the folder before saving anything
+      sourcePath($('#github-folder').value, app.board().language); // checks the folder before saving anything
       saveAs($('#project-new-name').value.trim() || folder || 'Untitled');
     }
     flush();
@@ -335,7 +337,7 @@ export function setupProjects(app) {
       const repoText = $('#github-repo').value.trim();
       const where = parseGitHubLocation(repoText);
       if (!where) throw new Error('Type the repo as owner/repo, for example octocat/arduino-sketches.');
-      const path = sourcePath($('#github-folder').value, current.kind);
+      const path = sourcePath($('#github-folder').value, current.language);
       const branch = $('#github-branch').value.trim() || (await gh.defaultBranch(where.owner, where.repo));
       const existing = await gh.shaOf(where.owner, where.repo, path, branch);
       if (existing) throw new Error(`There is already a file at ${path}. Pick another folder, or open that file from GitHub.`);

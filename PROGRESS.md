@@ -2,6 +2,19 @@
 
 Newest first.
 
+## 2026-12-03: Phase 3, iCE40 FPGAs
+
+- Boards: iCEBreaker and UPduino v3 (iCE40 UP5K). Verilog with a top module `top`, ports named after the board's pins; the pin files are in `server/ice40/` (the iCEBreaker's from its published pcf, the UPduino's RGB pins from a published UPduino v3 pcf).
+- Build server: Yosys, nextpnr-ice40 and icepack. A build returns the bitstream and a short summary (logic cells, IO, fastest clock). Errors keep their line numbers, and a missing top module or a port with no pin gets a plain explanation.
+- Flashing (`web/js/flash/iceprog.js`): iceprog's sequence over WebUSB. `FtdiMpsse` in `usb/drivers.js` switches port A of the FT2232H or FT232H to MPSSE; then CRESET low, wake the flash, read its ID, erase 64 KB blocks, program 256-byte pages, read back, power down, release CRESET and check CDONE.
+- Examples: four for the iCEBreaker (blink, PWM breathing, a debounced button toggle, a counter on the snap-off LEDs) and three for the UPduino (rainbow, breathing, a button), using SB_HFOSC and SB_RGBA_DRV where the board needs them.
+- Projects and GitHub handle `.v` files (`folder/top.v`).
+- Tests: 81 pass. The new model covers the MPSSE engine, a 25-series SPI flash (write enable, busy, AND-only programming, page wrap, power-down) and the FPGA's CRESET/CDONE, and checks the flasher never touches the bus while the FPGA is running. Every Verilog example was built here with Yosys 0.33 and nextpnr 0.6; CI builds them with the versions in the Docker image.
+
+**Next:** try YoWASP for building in the browser. Then Phase 4 (MSP430).
+
+**Not tested yet:** flashing a real FPGA board. On computers, the system FTDI driver has to be switched off first; the README says how, but those steps weren't tried here.
+
 ## 2026-12-03: ESP32-S3 and ESP32-C3
 
 - Boards: ESP32-S3 Dev Module, ESP32-C3 with USB on the chip (SuperMini and similar) and ESP32-C3 with a USB-serial chip (DevKitM-1 and similar). The S3 and the first C3 are built with `CDCOnBoot=cdc`, so `Serial` goes over the chip's own USB port and the Monitor works on the flashing cable.

@@ -409,6 +409,235 @@ int main() {
   ],
 };
 
+export const VERILOG_EXAMPLES = {
+  icebreaker: [
+    {
+      name: 'Blink',
+      code: `// Blinks the iCEBreaker's red and green LEDs in turn, about once a second.
+// The port names match the board's pins (see the pin list in the README).
+
+module top (
+    input  CLK,     // 12 MHz
+    output LEDR_N,  // red LED, on when low
+    output LEDG_N   // green LED, on when low
+);
+    reg [23:0] counter = 0;
+
+    always @(posedge CLK)
+        counter <= counter + 1;
+
+    assign LEDR_N = counter[23];
+    assign LEDG_N = ~counter[23];
+endmodule
+`,
+    },
+    {
+      name: 'Breathing LED (PWM)',
+      code: `// Fades the green LED up and down with pulse-width modulation.
+
+module top (
+    input  CLK,     // 12 MHz
+    output LEDG_N   // green LED, on when low
+);
+    reg [7:0] pwm = 0;        // counts 0 to 255 over and over
+    reg [7:0] level = 0;      // how bright, 0 to 255
+    reg       rising = 1;
+    reg [15:0] slow = 0;      // steps the brightness about 180 times a second
+
+    always @(posedge CLK) begin
+        pwm <= pwm + 1;
+        slow <= slow + 1;
+        if (slow == 0) begin
+            if (rising && level == 255) rising <= 0;
+            else if (!rising && level == 0) rising <= 1;
+            else level <= rising ? level + 1 : level - 1;
+        end
+    end
+
+    assign LEDG_N = !(pwm < level);
+endmodule
+`,
+    },
+    {
+      name: 'Button toggles an LED',
+      code: `// Each press of the user button turns the green LED on or off.
+// The button pulls BTN_N low; the pin's pull-up keeps it high otherwise.
+
+module top (
+    input  CLK,     // 12 MHz
+    input  BTN_N,
+    output LEDG_N,
+    output LEDR_N
+);
+    // turn on the pin's pull-up resistor
+    wire btn_n;
+    SB_IO #(.PIN_TYPE(6'b0000_01), .PULLUP(1'b1)) button (
+        .PACKAGE_PIN(BTN_N),
+        .D_IN_0(btn_n)
+    );
+
+    // debounce: only believe the button after it holds still for about 10 ms
+    reg [16:0] stable_for = 0;
+    reg pressed = 0;
+    reg led = 0;
+    always @(posedge CLK) begin
+        if (!btn_n == pressed) stable_for <= 0;
+        else if (stable_for == 120000) begin
+            pressed <= !btn_n;
+            if (!btn_n) led <= !led;  // act on the press, not the release
+            stable_for <= 0;
+        end else stable_for <= stable_for + 1;
+    end
+
+    assign LEDG_N = !led;
+    assign LEDR_N = !pressed;  // red while the button is held
+endmodule
+`,
+    },
+    {
+      name: 'Count on the snap-off LEDs',
+      code: `// Counts in binary on LED1 to LED5, the snap-off board in PMOD 2, about 3 counts a second.
+
+module top (
+    input  CLK,  // 12 MHz
+    output LED1, LED2, LED3, LED4, LED5
+);
+    reg [26:0] counter = 0;
+
+    always @(posedge CLK)
+        counter <= counter + 1;
+
+    assign {LED5, LED4, LED3, LED2, LED1} = counter[26:22];
+endmodule
+`,
+    },
+  ],
+  upduino: [
+    {
+      name: 'Rainbow',
+      code: `// Steps the UPduino's RGB LED through its colors.
+// The UPduino's 12 MHz clock needs a jumper, so this uses the FPGA's own oscillator.
+
+module top (
+    output led_red,
+    output led_green,
+    output led_blue
+);
+    wire clk;
+    SB_HFOSC #(.CLKHF_DIV("0b10")) osc (  // 48 MHz divided by 4: 12 MHz
+        .CLKHFPU(1'b1),
+        .CLKHFEN(1'b1),
+        .CLKHF(clk)
+    );
+
+    reg [25:0] counter = 0;
+    always @(posedge clk)
+        counter <= counter + 1;
+
+    // The LED pins can only be driven through the RGB driver block.
+    SB_RGBA_DRV #(
+        .CURRENT_MODE("0b1"),        // half current: plenty bright
+        .RGB0_CURRENT("0b000001"),
+        .RGB1_CURRENT("0b000001"),
+        .RGB2_CURRENT("0b000001")
+    ) rgb (
+        .CURREN(1'b1),
+        .RGBLEDEN(1'b1),
+        .RGB0PWM(counter[23]),
+        .RGB1PWM(counter[24]),
+        .RGB2PWM(counter[25]),
+        .RGB0(led_green),
+        .RGB1(led_blue),
+        .RGB2(led_red)
+    );
+endmodule
+`,
+    },
+    {
+      name: 'Breathing LED (PWM)',
+      code: `// Fades the blue LED up and down with pulse-width modulation.
+
+module top (
+    output led_red,
+    output led_green,
+    output led_blue
+);
+    wire clk;
+    SB_HFOSC #(.CLKHF_DIV("0b10")) osc (.CLKHFPU(1'b1), .CLKHFEN(1'b1), .CLKHF(clk));  // 12 MHz
+
+    reg [7:0] pwm = 0;
+    reg [7:0] level = 0;
+    reg       rising = 1;
+    reg [15:0] slow = 0;
+
+    always @(posedge clk) begin
+        pwm <= pwm + 1;
+        slow <= slow + 1;
+        if (slow == 0) begin
+            if (rising && level == 255) rising <= 0;
+            else if (!rising && level == 0) rising <= 1;
+            else level <= rising ? level + 1 : level - 1;
+        end
+    end
+
+    SB_RGBA_DRV #(
+        .CURRENT_MODE("0b1"),
+        .RGB0_CURRENT("0b000001"),
+        .RGB1_CURRENT("0b000001"),
+        .RGB2_CURRENT("0b000001")
+    ) rgb (
+        .CURREN(1'b1),
+        .RGBLEDEN(1'b1),
+        .RGB0PWM(1'b0),
+        .RGB1PWM(pwm < level),
+        .RGB2PWM(1'b0),
+        .RGB0(led_green),
+        .RGB1(led_blue),
+        .RGB2(led_red)
+    );
+endmodule
+`,
+    },
+    {
+      name: 'Read a button',
+      code: `// Lights the LED red while a button between header pin 2 and GND is pressed, green otherwise.
+
+module top (
+    input  gpio_2,
+    output led_red,
+    output led_green,
+    output led_blue
+);
+    // turn on the pin's pull-up resistor, so it reads high until the button pulls it low
+    wire pin;
+    SB_IO #(.PIN_TYPE(6'b0000_01), .PULLUP(1'b1)) button (
+        .PACKAGE_PIN(gpio_2),
+        .D_IN_0(pin)
+    );
+    wire pressed = !pin;
+
+    SB_RGBA_DRV #(
+        .CURRENT_MODE("0b1"),
+        .RGB0_CURRENT("0b000001"),
+        .RGB1_CURRENT("0b000001"),
+        .RGB2_CURRENT("0b000001")
+    ) rgb (
+        .CURREN(1'b1),
+        .RGBLEDEN(1'b1),
+        .RGB0PWM(!pressed),
+        .RGB1PWM(1'b0),
+        .RGB2PWM(pressed),
+        .RGB0(led_green),
+        .RGB1(led_blue),
+        .RGB2(led_red)
+    );
+endmodule
+`,
+    },
+  ],
+};
+Object.assign(EXAMPLES, VERILOG_EXAMPLES);
+
 /** An example's code for a board, with the board's pins filled in. */
 export function exampleCode(example, board) {
   return example.code.replace(/\{\{(\w+)\}\}/g, (_, name) => {

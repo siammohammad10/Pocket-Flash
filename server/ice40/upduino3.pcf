@@ -1,0 +1,42 @@
+# UPduino v3 pins. Name your top module's ports after these; unused ones are ignored.
+
+# RGB LED, driven through the SB_RGBA_DRV block (on when low)
+set_io -nowarn led_green 39
+set_io -nowarn led_blue 40
+set_io -nowarn led_red 41
+
+# Header pins, named after the FPGA pin numbers printed on the board.
+# gpio_35 is the 12 MHz clock when the board's OSC jumper is closed;
+# the examples use the FPGA's internal oscillator (SB_HFOSC) instead.
+set_io -nowarn gpio_2 2
+set_io -nowarn gpio_3 3
+set_io -nowarn gpio_4 4
+set_io -nowarn gpio_6 6
+set_io -nowarn gpio_9 9
+set_io -nowarn gpio_10 10
+set_io -nowarn gpio_11 11
+set_io -nowarn gpio_12 12
+set_io -nowarn gpio_13 13
+set_io -nowarn gpio_18 18
+set_io -nowarn gpio_19 19
+set_io -nowarn gpio_20 20
+set_io -nowarn gpio_21 21
+set_io -nowarn gpio_23 23
+set_io -nowarn gpio_25 25
+set_io -nowarn gpio_26 26
+set_io -nowarn gpio_27 27
+set_io -nowarn gpio_28 28
+set_io -nowarn gpio_31 31
+set_io -nowarn gpio_32 32
+set_io -nowarn gpio_34 34
+set_io -nowarn gpio_35 35
+set_io -nowarn gpio_36 36
+set_io -nowarn gpio_37 37
+set_io -nowarn gpio_38 38
+set_io -nowarn gpio_42 42
+set_io -nowarn gpio_43 43
+set_io -nowarn gpio_44 44
+set_io -nowarn gpio_45 45
+set_io -nowarn gpio_46 46
+set_io -nowarn gpio_47 47
+set_io -nowarn gpio_48 48

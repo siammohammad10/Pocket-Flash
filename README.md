@@ -4,19 +4,20 @@
 
 Write code for a microcontroller on your phone, plug the board in with a USB-C cable, and flash it. PocketFlash is a web app that talks to boards over USB straight from the browser, so it works in Chrome on Android and on a laptop, with nothing to install.
 
-> **Status:** Phases 1 and 2 are written. Building works for Arduino Uno, Nano, Mega, ESP32, ESP32-S3, ESP32-C3 and Raspberry Pi Pico boards, and the flashers and USB drivers pass tests against software models of the bootloaders. It has **not been tried on real boards yet**; that's the next step.
+> **Status:** Phases 1 and 2 and most of 3 are written. Building works for Arduino Uno, Nano, Mega, ESP32, ESP32-S3, ESP32-C3, Raspberry Pi Pico boards and the iCEBreaker and UPduino FPGA boards, and the flashers and USB drivers pass tests against software models of the bootloaders. It has **not been tried on real boards yet**; that's the next step.
 
 ## What works so far
 
 | | |
 | --- | --- |
-| **Boards** | Arduino Uno, Arduino Nano (new and old bootloader), Arduino Mega 2560, ESP32 Dev Module, ESP32-S3 Dev Module, ESP32-C3 (with its own USB, like the SuperMini, or with a USB-serial chip), Raspberry Pi Pico, Raspberry Pi Pico 2 |
-| **Code** | An editor with examples for each board: blink, serial, PWM, analog input, an I²C scanner, and a Wi-Fi scan on the ESP32. Arduino sketches, or C with the Pico SDK. |
+| **Boards** | Arduino Uno, Arduino Nano (new and old bootloader), Arduino Mega 2560, ESP32 Dev Module, ESP32-S3 Dev Module, ESP32-C3 (with its own USB, like the SuperMini, or with a USB-serial chip), Raspberry Pi Pico, Raspberry Pi Pico 2, iCEBreaker and UPduino v3 (iCE40 UP5K FPGAs) |
+| **Code** | An editor with examples for each board: blink, serial, PWM, analog input, an I²C scanner, and a Wi-Fi scan on the ESP32. Arduino sketches, C with the Pico SDK, or Verilog for the FPGAs. |
 | **Projects** | Name and save your code with its board, keep as many projects as you like, and switch between them. They autosave in the browser. |
 | **GitHub** | Open a sketch from any GitHub link, push a project to a repo, and pull changes made elsewhere. Arduino projects are saved as `folder/folder.ino`, so the Arduino IDE opens them too. |
 | **Build** | Sends the code to a build server, which compiles it with arduino-cli or the Pico SDK and sends back a `.hex`, `.bin` or `.uf2`. Compiler errors show with their line numbers. |
 | **Flash** | Arduino: resets the board into its bootloader and writes the program page by page, then reads it back to check it. ESP32: resets into the ROM bootloader, sends the image compressed, and checks it with MD5. Pico: writes straight through the chip's USB boot interface, checks it, and restarts the board. A Pico already running a PocketFlash program is restarted into BOOTSEL for you. |
-| **Flash a file** | Flash a `.hex`, `.bin` (ESP32 merged image) or `.uf2` you already have, with no build server needed. |
+| **FPGA** | Builds Verilog with Yosys, nextpnr and icepack, and shows how much of the chip the design uses and how fast it can run. Flashes the bitstream into the board's SPI flash and checks that the FPGA configured. |
+| **Flash a file** | Flash a `.hex`, `.bin` (ESP32 merged image or iCE40 bitstream) or `.uf2` you already have, with no build server needed. |
 | **Serial monitor** | Read what the board prints and send it text, at the usual baud rates. |
 | **Phone and laptop** | One panel at a time with tabs on a phone, side by side on a wider screen. Light and dark themes follow the device. |
 
@@ -31,6 +32,7 @@ You need Chrome on Android, or Chrome or Edge on a computer. Safari and iPhones 
    - **Arduino:** plug it in normally. On a phone you need a USB-C OTG adapter or cable.
    - **ESP32:** plug it in normally. If the bootloader doesn't answer, hold the BOOT button while you tap Flash and let go once it starts writing.
    - **ESP32-S3:** use the port marked USB, not UART. Programs built here send `Serial` over that port, so the Monitor works on the same cable.
+   - **iCEBreaker or UPduino:** plug it in normally. On a phone that's all; on a computer, see [FPGA boards](#fpga-boards) first.
    - **Pico:** the first time, hold the BOOTSEL button while you plug it in, then let go. After that, if the Pico is running a program with USB serial on (any example here), PocketFlash restarts it into BOOTSEL by itself.
 5. Tap **Choose board** and pick it from the list. After the first time, PocketFlash remembers it.
 6. Tap the folder button above the code to save it as a project, or push it to GitHub.
@@ -48,6 +50,29 @@ To push, PocketFlash needs a GitHub token, because GitHub's normal sign-in can't
 4. Pick an expiration, generate the token, and paste it into PocketFlash's settings.
 
 The token is kept in this browser's storage and only sent to `api.github.com`. Anything else running on the same site address could read it, so only use PocketFlash from a site you trust, and give the token access to only the repos it needs. Every push is one commit. If the file changed on GitHub since you last pulled, PocketFlash refuses the push and asks you to pull first, so nothing gets overwritten.
+
+## FPGA boards
+
+Write Verilog with a top module called `top`, and name its ports after the board's pins. The server supplies the pin file, so you don't write one.
+
+| Board | Pins you can use |
+| --- | --- |
+| iCEBreaker | `CLK` (12 MHz), `BTN_N`, `LEDR_N`, `LEDG_N` (the `_N` ones are on when low), `TX`, `RX`, the PMOD pins `P1A1`–`P1A10` and `P1B1`–`P1B10`, and the snap-off board's `LED1`–`LED5` and `BTN1`–`BTN3`. |
+| UPduino v3 | `led_red`, `led_green`, `led_blue` (through the `SB_RGBA_DRV` block, as in the examples) and the header pins as `gpio_<number>`, using the numbers printed on the board, like `gpio_2`. The 12 MHz clock on `gpio_35` needs the OSC jumper closed, so the examples use the FPGA's internal oscillator. |
+
+The full lists are in [`server/ice40/`](server/ice40/).
+
+**Flashing from a computer.** PocketFlash drives the board's FTDI chip directly over WebUSB, the way iceprog does. On a phone that just works. On a computer the system's own FTDI driver usually takes the chip first, and Chrome can't use it until you switch that off:
+
+- **Linux:** let Chrome open the device with a udev rule, then unload the serial driver while you flash:
+  ```sh
+  echo 'SUBSYSTEM=="usb", ATTRS{idVendor}=="0403", ATTRS{idProduct}=="6010|6014", MODE="0666"' | sudo tee /etc/udev/rules.d/53-pocketflash-ftdi.rules
+  sudo udevadm control --reload-rules
+  sudo rmmod ftdi_sio   # USB serial adapters come back after `sudo modprobe ftdi_sio` or a restart
+  ```
+  Unplug and replug the board after adding the rule.
+- **Windows:** use [Zadig](https://zadig.akeo.ie/) to give the board's first interface the WinUSB driver: Options → List all devices, pick the board's FTDI device (for the iCEBreaker, the one ending in "Interface 0"), and Replace Driver. This is the same change iceprog needs on Windows. The iCEBreaker's second interface keeps working as a serial port.
+- **macOS:** the built-in FTDI driver may keep Chrome from taking the chip. I haven't found a reliable fix yet; use a phone or a Linux machine.
 
 ## How it works
 
@@ -75,6 +100,7 @@ The token is kept in this browser's storage and only sent to `api.github.com`. A
 - **Arduino flashing** uses STK500 version 1, the protocol avrdude speaks to the Optiboot bootloader: reset by toggling DTR, sync, check the chip's signature, then load-address and program-page for each 128-byte page, then read every page back.
 - **Arduino Mega flashing** uses STK500 version 2, which the Mega's bootloader speaks: framed, checksummed messages, 256-byte pages, and an extended address for flash above 128 KB.
 - **ESP32 flashing** speaks the ROM bootloader's serial protocol, the one esptool uses: the board's DTR and RTS lines drive EN and IO0 through two transistors, so toggling them restarts the chip into its bootloader. PocketFlash syncs, checks which chip it is, switches to 460800 baud where the USB driver allows it, sends the image zlib-compressed in 1 KB blocks, and compares the flash's MD5 with the image's before restarting the board. The server sends one merged image (bootloader, partition table and app) that goes at address 0. The S3 and C3 differ in a few places: their ROM takes an extra word when a write begins, and through the chip's own USB port (the USB-Serial/JTAG controller) the reset takes a different DTR/RTS sequence and the watchdogs have to be turned off first, both as esptool does. Each ESP32 example is filled in with the right pins for the chip.
+- **FPGA flashing** follows iceprog: the FTDI chip switches to MPSSE, its SPI engine, holds the FPGA in reset with CRESET, wakes the SPI flash, erases 64 KB blocks, writes 256-byte pages, reads every page back, then releases CRESET and checks CDONE, which the FPGA raises once it has loaded the design.
 - **Pico flashing** uses PICOBOOT, the boot ROM's USB interface: exclusive access, leave XIP mode, erase 4 KB sectors, write 256-byte pages, read back, reboot. It reads the UF2 the Pico SDK makes, and skips the extra block the SDK adds for the RP2350. A running Pico SDK program with USB serial has a small reset interface; PocketFlash sends it the request picotool uses to restart the Pico into BOOTSEL.
 - **Builds.** The server keeps one ready-made Pico project per board, so a build only recompiles your `main.c` and relinks, which takes well under a second. Arduino builds use arduino-cli with a warm cache.
 
@@ -84,7 +110,7 @@ The token is kept in this browser's storage and only sent to `api.github.com`. A
 npm test
 ```
 
-The flashers are tested against software models of the Arduino Optiboot and Mega bootloaders, the ESP32's ROM loader and the Pico's boot ROM, which check the commands the same way the real ones do: wrong signatures, bad checksums, data that doesn't read back, the wrong ESP32 variant, Pico files on a Pico 2, unerased flash, page alignment. The USB drivers are checked against register values captured from the Linux drivers. The Pico side was also checked with real UF2 files from the Pico SDK.
+The flashers are tested against software models of the Arduino Optiboot and Mega bootloaders, the ESP32's ROM loader, the Pico's boot ROM, and an FPGA board's FTDI chip, SPI flash and FPGA, which check the commands the same way the real ones do: wrong signatures, bad checksums, data that doesn't read back, the wrong ESP32 variant, Pico files on a Pico 2, unerased flash, page alignment. The USB drivers are checked against register values captured from the Linux drivers. The Pico side was also checked with real UF2 files from the Pico SDK.
 
 On GitHub, CI builds the server's Docker image, compiles Blink for every board and every example the app offers, and sends a deliberate compile error to check the error comes back with its line number.
 
@@ -123,10 +149,12 @@ web/                     the app (plain HTML, CSS and JavaScript modules, no bui
   js/flash/stk500v2.js   Arduino Mega bootloader protocol
   js/flash/esp32.js      ESP32 ROM bootloader protocol
   js/flash/md5.js        MD5, to check what the ESP32 wrote
+  js/flash/iceprog.js    iCE40 FPGA boards: MPSSE and the SPI flash
   js/flash/intelhex.js   .hex files
   js/flash/picoboot.js   Pico boot ROM protocol
   js/flash/uf2.js        .uf2 files
 server/                  the build server and its Docker image
+  ice40/                 pin files for the FPGA boards
 tests/                   unit tests, with models of the bootloaders
 ```
 
@@ -150,8 +178,8 @@ tests/                   unit tests, with models of the bootloaders
 - [x] Save projects; open and push them to GitHub
 
 **Phase 3: FPGA**
-- [ ] Verilog builds for iCE40 (Yosys, nextpnr, icepack)
-- [ ] Flashing iCEBreaker and UPduino over FTDI
+- [x] Verilog builds for iCE40 (Yosys, nextpnr, icepack)
+- [x] Flashing iCEBreaker and UPduino over FTDI
 - [ ] Try building in the browser with YoWASP
 
 **Phase 4: MSP430 and offline**

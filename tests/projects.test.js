@@ -47,6 +47,7 @@ test('makes folder names and source paths the Arduino IDE and Pico SDK expect', 
   assert.equal(sourcePath('blink', 'arduino'), 'blink/blink.ino');
   assert.equal(sourcePath('sketches/fade-led', 'esp32'), 'sketches/fade-led/fade-led.ino');
   assert.equal(sourcePath('/pico/adc/', 'c'), 'pico/adc/main.c');
+  assert.equal(sourcePath('fpga/blink', 'verilog'), 'fpga/blink/top.v');
   assert.equal(sourcePath('a b/../c', 'arduino'), 'a-b/c/c.ino');
   assert.throws(() => sourcePath(' / ', 'c'), /folder name/);
 });

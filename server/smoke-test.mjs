@@ -1,6 +1,6 @@
 // Builds real programs on a running server and checks what comes back.
 // Usage: node server/smoke-test.mjs http://localhost:8080
-import { EXAMPLES, exampleCode } from '../web/js/examples.js';
+import { EXAMPLES, VERILOG_EXAMPLES, exampleCode } from '../web/js/examples.js';
 import { boardById } from '../web/js/boards.js';
 
 const server = process.argv[2] || 'http://localhost:8080';
@@ -57,8 +57,22 @@ for (const board of ['pico', 'pico2']) {
 const badPico = await build('pico', 'int main() { return nope; }\n');
 check('pico: a compile error comes back with the line', !badPico.ok && /main\.c:1:\d+/.test(badPico.log), badPico.log?.split('\n').find(l => l.includes('error')));
 
+// iCE40 boards return a bitstream: a comment block, then the sync word 7E AA 99 7E.
+for (const [board, kind] of [['icebreaker', 'icebreaker'], ['upduino3', 'upduino']]) {
+  const started = Date.now();
+  const r = await build(board, VERILOG_EXAMPLES[kind][0].code);
+  const bytes = r.ok ? Buffer.from(r.artifact, 'base64') : Buffer.alloc(0);
+  const ok = r.ok && bytes.subarray(0, 256).includes(Buffer.from([0x7e, 0xaa, 0x99, 0x7e])) && bytes.length > 100000;
+  check(`${board}: ${VERILOG_EXAMPLES[kind][0].name} builds to a bitstream`, ok, r.ok ? `${bytes.length} bytes in ${Date.now() - started} ms\n${r.log}` : r.log);
+}
+const badVerilog = await build('icebreaker', 'module top(input CLK, output LEDR_N);\n  reg [3:0] c\n  always @(posedge CLK) c <= c + 1;\nendmodule\n');
+check('icebreaker: a Verilog error comes back with the line', !badVerilog.ok && /top\.v:3/.test(badVerilog.log) && !badVerilog.log.includes('/tmp/'), badVerilog.log);
+const unpinned = await build('upduino3', 'module top(input clk, output nope);\n  assign nope = clk;\nendmodule\n');
+check('upduino3: a port with no pin is explained', !unpinned.ok && /board's pin names/.test(unpinned.log), unpinned.log);
+
 // Every example the app offers should compile: one board per kind, and every ESP32 chip, since their pins differ.
-for (const [kind, board] of [['arduino', 'uno'], ['esp32', 'esp32'], ['esp32', 'esp32s3'], ['esp32', 'esp32c3'], ['c', 'pico']]) {
+const perBoard = [['arduino', 'uno'], ['esp32', 'esp32'], ['esp32', 'esp32s3'], ['esp32', 'esp32c3'], ['c', 'pico'], ['icebreaker', 'icebreaker'], ['upduino', 'upduino3']];
+for (const [kind, board] of perBoard) {
   for (const example of EXAMPLES[kind]) {
     const r = await build(board, exampleCode(example, boardById(board)));
     check(`${board}: example "${example.name}" builds`, r.ok, r.ok ? '' : r.log?.split('\n').filter(l => /error/.test(l)).join('\n'));

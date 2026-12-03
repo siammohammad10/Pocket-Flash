@@ -3,7 +3,7 @@
 // with "Contents: read and write" on the repo; it stays in this browser and is only sent to api.github.com.
 
 const API = 'https://api.github.com';
-export const SOURCE_FILE = /\.(ino|c|cpp|h)$/i;
+export const SOURCE_FILE = /\.(ino|c|cpp|h|v|sv)$/i;
 
 export class GitHubError extends Error {
   constructor(message, status) {
@@ -118,7 +118,7 @@ export class GitHub {
 
   /**
    * Opens a source file from a location: a file, or a folder holding a sketch. In a folder it picks the .ino
-   * named after the folder, then main.c, then the only source file. Returns { owner, repo, branch, path, text, sha }.
+   * named after the folder, then main.c, then top.v, then the only source file. Returns { owner, repo, branch, path, text, sha }.
    */
   async open(location) {
     const { owner, repo } = location;
@@ -132,6 +132,7 @@ export class GitHub {
     const pick =
       files.find(f => f.name.toLowerCase() === `${folderName.toLowerCase()}.ino`) ||
       files.find(f => f.name === 'main.c') ||
+      files.find(f => f.name === 'top.v') ||
       (files.filter(f => /\.ino$/i.test(f.name)).length === 1 && files.find(f => /\.ino$/i.test(f.name))) ||
       (files.length === 1 && files[0]);
     if (!pick) {
@@ -139,7 +140,7 @@ export class GitHub {
       throw new GitHubError(
         files.length
           ? `${where} has several source files. Paste the link to the one you want.`
-          : `${where} has no .ino or .c file. Paste the link to the sketch's folder or file.`,
+          : `${where} has no .ino, .c or .v file. Paste the link to the sketch's folder or file.`,
         400,
       );
     }

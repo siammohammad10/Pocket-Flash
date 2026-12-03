@@ -55,7 +55,7 @@ test('opens a public sketch by file, by folder and by repo, without a token', as
   const pico = await gh.open(parseGitHubLocation('octo/boards/pico-blink'));
   assert.equal(pico.path, 'pico-blink/main.c');
   await assert.rejects(gh.open(parseGitHubLocation('octo/boards/mixed')), /several source files/);
-  await assert.rejects(gh.open(parseGitHubLocation('octo/boards')), /no \.ino or \.c file/);
+  await assert.rejects(gh.open(parseGitHubLocation('octo/boards')), /no \.ino, \.c or \.v file/);
 });
 
 test('private repos need a token', async () => {

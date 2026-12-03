@@ -3,7 +3,7 @@
 //
 //   { id, name, board, kind, language, code, updated, github: null | { owner, repo, branch, path, sha, syncedHash } }
 //
-// `language` is what the code is written in ('arduino' or 'c'), so a project can move between boards that
+// `language` is what the code is written in ('arduino', 'c' or 'verilog'), so a project can move between boards that
 // share it, such as an Uno and an ESP32. `kind` is the board's set of examples ('arduino', 'esp32', 'c').
 
 const KEY = 'pocketflash.projects';
@@ -29,14 +29,15 @@ export function slug(name) {
 }
 
 /** Where a project's code goes in a repo folder. The Arduino IDE wants a sketch's folder and .ino to share a name. */
-export function sourcePath(folder, kind) {
+export function sourcePath(folder, language) {
   const clean = folder
     .split('/')
     .map(part => part.trim().replace(/[^A-Za-z0-9_.-]/g, '-'))
     .filter(part => part && part !== '.' && part !== '..')
     .join('/');
   if (!clean) throw new Error('Pick a folder name for the project.');
-  if (kind === 'c') return `${clean}/main.c`;
+  if (language === 'c') return `${clean}/main.c`;
+  if (language === 'verilog') return `${clean}/top.v`;
   return `${clean}/${clean.split('/').pop()}.ino`;
 }
 

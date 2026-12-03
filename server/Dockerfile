@@ -1,4 +1,4 @@
-# PocketFlash build server: Node plus the Arduino AVR, ESP32 and Raspberry Pi Pico toolchains.
+# PocketFlash build server: Node plus the Arduino AVR and ESP32, Raspberry Pi Pico and iCE40 FPGA toolchains.
 # The ESP32 core adds about 1 GB; build with --build-arg WITH_ESP32=0 to leave it out.
 #   docker build -t pocketflash-server server/
 #   docker run -p 8080:8080 pocketflash-server
@@ -14,6 +14,7 @@ ARG PICOTOOL_VERSION=2.1.1
 RUN apt-get update && apt-get install -y --no-install-recommends \
       ca-certificates curl git cmake make python3 python3-serial build-essential pkg-config libusb-1.0-0-dev \
       gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib \
+      yosys nextpnr-ice40 fpga-icestorm \
     && rm -rf /var/lib/apt/lists/*
 
 # arduino-cli
@@ -60,6 +61,7 @@ RUN mkdir -p /tmp/warm/sketch \
        fi \
     && rm -rf /tmp/warm
 
+COPY --chown=builder:builder ice40 /opt/pocketflash-src/ice40
 COPY --chown=builder:builder server.js /opt/pocketflash-src/server.js
 ENV PORT=8080 PICO_WORK=/opt/pocketflash/pico
 EXPOSE 8080

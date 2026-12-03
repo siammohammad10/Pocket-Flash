@@ -1,0 +1,44 @@
+# iCEBreaker v1.0 pins. Name your top module's ports after these; unused ones are ignored.
+# Pin numbers from the iCEBreaker's published pcf.
+
+# 12 MHz clock
+set_io -nowarn CLK 35
+
+# Serial, through the FTDI chip's second port
+set_io -nowarn RX 6
+set_io -nowarn TX 9
+
+# Button and LEDs on the main board (all on when low)
+set_io -nowarn BTN_N 10
+set_io -nowarn LEDR_N 11
+set_io -nowarn LEDG_N 37
+
+# PMOD 1A
+set_io -nowarn P1A1 4
+set_io -nowarn P1A2 2
+set_io -nowarn P1A3 47
+set_io -nowarn P1A4 45
+set_io -nowarn P1A7 3
+set_io -nowarn P1A8 48
+set_io -nowarn P1A9 46
+set_io -nowarn P1A10 44
+
+# PMOD 1B
+set_io -nowarn P1B1 43
+set_io -nowarn P1B2 38
+set_io -nowarn P1B3 34
+set_io -nowarn P1B4 31
+set_io -nowarn P1B7 42
+set_io -nowarn P1B8 36
+set_io -nowarn P1B9 32
+set_io -nowarn P1B10 28
+
+# PMOD 2: the snap-off board with five LEDs and three buttons
+set_io -nowarn LED1 26
+set_io -nowarn LED2 27
+set_io -nowarn LED3 25
+set_io -nowarn LED4 23
+set_io -nowarn LED5 21
+set_io -nowarn BTN1 20
+set_io -nowarn BTN2 19
+set_io -nowarn BTN3 18
