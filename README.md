@@ -1,69 +1,123 @@
 # PocketFlash
 
-Write code for a microcontroller or FPGA on your phone, plug the board in with a USB-C cable, and flash it. PocketFlash is a web app that talks to boards over USB straight from the browser, so it works in Chrome on Android and on a laptop, with nothing to install.
+[![CI](https://github.com/siammohammad10/Pocket-Flash/actions/workflows/ci.yml/badge.svg)](https://github.com/siammohammad10/Pocket-Flash/actions/workflows/ci.yml)
 
-> **Status:** planning. Nothing is built yet. This README is the plan.
+Write code for a microcontroller on your phone, plug the board in with a USB-C cable, and flash it. PocketFlash is a web app that talks to boards over USB straight from the browser, so it works in Chrome on Android and on a laptop, with nothing to install.
 
-## Why
+> **Status:** Phase 1 is written. Building works for Arduino Uno, Nano and Raspberry Pi Pico boards, and the flashers and USB drivers pass tests against software models of the bootloaders. It has **not been tried on real boards yet**; that's the next step.
 
-Sometimes the only computer around is a phone: at a lab bench, in a club meeting, or when a laptop is dead. Apps like ArduinoDroid already flash Arduinos from Android, but only Arduinos. PocketFlash aims to cover the boards an electrical engineering student actually uses, FPGAs included, in one place.
+## What works so far
 
-## Boards
-
-| Board | How PocketFlash will program it |
+| | |
 | --- | --- |
-| Arduino Uno, Nano, Mega | Talk to the board's USB-serial chip (ATmega16U2, CH340 or FTDI), reset it into the bootloader, and send the program with the STK500 protocol, like `avrdude` does |
-| Raspberry Pi Pico, Pico 2 | Use the chip's built-in USB bootloader interface (PICOBOOT) directly, instead of dragging a file onto a drive |
-| ESP32 | The esptool serial protocol, which Espressif documents and also publishes in JavaScript (`esptool-js`) |
-| iCE40 FPGA (iCEBreaker, UPduino) | Drive the board's FTDI chip in SPI mode and write the bitstream to its flash, like `iceprog` does |
-| MSP430 (FR6989 LaunchPad) | The hardest one: the LaunchPad's eZ-FET programmer uses TI's closed debug stack. First try the chip's serial bootloader (BSL) through a USB-UART adapter |
+| **Boards** | Arduino Uno, Arduino Nano (new and old bootloader), Raspberry Pi Pico, Raspberry Pi Pico 2 |
+| **Code** | An editor with examples for each board. Arduino sketches, or C with the Pico SDK. Your code is saved in the browser. |
+| **Build** | Sends the code to a build server, which compiles it with arduino-cli or the Pico SDK and sends back a `.hex` or `.uf2`. Compiler errors show with their line numbers. |
+| **Flash** | Arduino: resets the board into its bootloader and writes the program page by page, then reads it back to check it. Pico: writes straight through the chip's USB boot interface, checks it, and restarts the board. |
+| **Flash a file** | Flash a `.hex` or `.uf2` you already have, with no build server needed. |
+| **Serial monitor** | Read what the board prints and send it text, at the usual baud rates. |
+| **Phone and laptop** | One panel at a time with tabs on a phone, side by side on a wider screen. Light and dark themes follow the device. |
 
-Every board also gets a serial monitor.
+## Using it
 
-## How it will work
+You need Chrome on Android, or Chrome or Edge on a computer. Safari and iPhones can't talk to USB devices from a web page.
+
+1. Open the app and pick your board at the top.
+2. Tap the settings button and enter your build server's address (see [Running a build server](#running-a-build-server)). Skip this if you only want to flash files you already have.
+3. Write code or pick an example, then tap **Build and flash**.
+4. Plug the board in when asked:
+   - **Arduino:** plug it in normally. On a phone you need a USB-C OTG adapter or cable.
+   - **Pico:** hold the BOOTSEL button while you plug it in, then let go.
+5. Tap **Choose board** and pick it from the list. After the first time, PocketFlash remembers it.
+6. Open the **Monitor** tab and tap **Connect** to see what your program prints. A Pico appears as a new device after it restarts, so you choose it once more.
+
+## How it works
 
 ```
- Phone or laptop (Chrome)                          Build server
+ Phone or laptop (Chrome)                          Build server (Docker)
 ┌───────────────────────────────┐               ┌───────────────────────────┐
-│ Code editor + board picker    │  source code  │ One container per build:  │
-│                               │ ────────────► │  arduino-cli (AVR, ESP32) │
-│ Flashing over WebUSB          │               │  Pico SDK (arm-none-eabi) │
-│  ├ USB-serial drivers in JS   │   binary      │  msp430-gcc               │
-│  │  (CDC-ACM, CH340, CP210x,  │ ◄──────────── │  Yosys + nextpnr (iCE40)  │
-│  │   FTDI)                    │               │ Time and memory limits,   │
-│  ├ STK500, PICOBOOT, esptool, │               │ no network while building │
-│  │  iceprog, BSL              │               └───────────────────────────┘
+│ Editor, board picker          │  source code  │ arduino-cli + AVR core    │
+│                               │ ────────────► │ Pico SDK + arm-none-eabi  │
+│ USB                           │               │ 2-minute limit per build, │
+│  ├ Android: WebUSB with       │   .hex/.uf2   │ runs as a normal user,    │
+│  │  PocketFlash's own drivers │ ◄──────────── │ no secrets in the image   │
+│  │  (CDC-ACM, CH340, CP210x,  │               └───────────────────────────┘
+│  │   FTDI)                    │
+│  ├ Laptop: Web Serial         │
+│  └ Pico: PICOBOOT over WebUSB │
 │ Serial monitor                │
 └───────────────────────────────┘
-           │ USB-C OTG cable
+           │ USB cable
            ▼
          Board
 ```
 
-- **WebUSB** is how the browser reaches the board. Chrome on Android supports it, so the same code runs on a phone and on a laptop. The USB-serial drivers are written in JavaScript, because the browser has to talk to each bridge chip itself.
-- **Building happens on a server at first.** Compilers for every board are too big to ship to a phone. Each build runs in its own container with time and memory limits and no network, and only the binary comes back. FPGA builds can move into the browser later, since Yosys and nextpnr already run in WebAssembly (the YoWASP project).
-- **Projects are saved in the browser** at first, with GitHub sync later.
+- **Why its own USB drivers.** On Android, Chrome hands the app the raw USB device, so PocketFlash has to speak each USB-serial chip's language: the standard CDC-ACM class (Uno R3, a running Pico), WCH CH340 (most Nano clones), Silicon Labs CP210x and FTDI. The request sequences follow the Linux kernel drivers. On a laptop the operating system already drives those chips, so PocketFlash uses Web Serial instead.
+- **Arduino flashing** uses STK500 version 1, the protocol avrdude speaks to the Optiboot bootloader: reset by toggling DTR, sync, check the chip's signature, then load-address and program-page for each 128-byte page, then read every page back.
+- **Pico flashing** uses PICOBOOT, the boot ROM's USB interface: exclusive access, leave XIP mode, erase 4 KB sectors, write 256-byte pages, read back, reboot. It reads the UF2 the Pico SDK makes, and skips the extra block the SDK adds for the RP2350.
+- **Builds.** The server keeps one ready-made Pico project per board, so a build only recompiles your `main.c` and relinks, which takes well under a second. Arduino builds use arduino-cli with a warm cache.
 
-## What you'll need
+## Tests
 
-- An Android phone with USB-C that supports OTG (most do), and Chrome. On a laptop, Chrome or Edge.
-- A USB-C OTG adapter or a USB-C to USB-A/micro/C cable that fits the board.
-- Internet for building. Flashing a binary you already have works offline.
+```sh
+npm test
+```
+
+The flashers are tested against software models of an Arduino's Optiboot bootloader and the Pico's boot ROM, which check the commands the same way the real ones do: wrong signatures, data that doesn't read back, Pico files on a Pico 2, unerased flash, page alignment. The USB drivers are checked against register values captured from the Linux drivers. The Pico side was also checked with real UF2 files from the Pico SDK.
+
+On GitHub, CI builds the server's Docker image and compiles Blink for every board, including a deliberate compile error to check the error comes back with its line number.
+
+## Running a build server
+
+The server is in [`server/`](server/). It needs Docker.
+
+```sh
+docker build -t pocketflash-server server/
+docker run -p 8080:8080 pocketflash-server
+```
+
+Then set `http://localhost:8080` as the build server in the app (on the same computer), or deploy the image to any host that runs Docker containers and use its `https://` address. Set `ALLOWED_ORIGINS` to the app's address so other sites can't use your server. See [`server/README.md`](server/README.md).
+
+## Running the app on your computer
+
+```sh
+npm run serve
+```
+
+Then open http://localhost:5173. USB access needs `https://` or `localhost`, so opening `index.html` as a file won't work.
+
+## Files
+
+```
+web/                     the app (plain HTML, CSS and JavaScript modules, no build step)
+  js/app.js              the page: boards, editor, build, flash, monitor
+  js/boards.js           the boards and their settings
+  js/usb/drivers.js      WebUSB drivers: CDC-ACM, CH340, CP210x, FTDI
+  js/usb/connect.js      choosing a device; Web Serial on laptops
+  js/flash/stk500v1.js   Arduino bootloader protocol
+  js/flash/intelhex.js   .hex files
+  js/flash/picoboot.js   Pico boot ROM protocol
+  js/flash/uf2.js        .uf2 files
+server/                  the build server and its Docker image
+tests/                   unit tests, with models of the bootloaders
+```
 
 ## Roadmap
 
 **Phase 1: Arduino and Pico**
-- [ ] App shell: board picker, code editor, build and flash buttons, works at phone width
-- [ ] WebUSB serial drivers: CDC-ACM, CH340, CP210x, FTDI
-- [ ] Serial monitor
-- [ ] Build server with arduino-cli and the Pico SDK
-- [ ] Arduino Uno and Nano flashing (STK500v1)
-- [ ] Pico and Pico 2 flashing (PICOBOOT)
+- [x] App shell: board picker, code editor, build and flash buttons, works at phone width
+- [x] WebUSB serial drivers: CDC-ACM, CH340, CP210x, FTDI
+- [x] Serial monitor
+- [x] Build server with arduino-cli and the Pico SDK
+- [x] Arduino Uno and Nano flashing (STK500v1)
+- [x] Pico and Pico 2 flashing (PICOBOOT)
 - [ ] Tested on real boards from an Android phone
 
 **Phase 2: ESP32 and projects**
 - [ ] ESP32 flashing
-- [ ] Example sketches for each board (blink, serial echo, PWM)
+- [ ] Arduino Mega (STK500v2)
+- [ ] Reboot a running Pico into BOOTSEL without pressing the button
+- [ ] More examples for each board (PWM, analog input, I²C)
 - [ ] Save projects; open and push them to GitHub
 
 **Phase 3: FPGA**
@@ -78,9 +132,8 @@ Every board also gets a serial monitor.
 
 ## Risks I already know about
 
-- **Some USB bridge chips will need their own drivers** written in JavaScript (CH340 and CP210x especially), since the browser can't use the operating system's drivers.
 - **Resetting into the bootloader** depends on DTR and RTS timing, which differs between boards and clones.
-- **The build server compiles code from strangers,** so it has to be sandboxed and rate-limited from day one.
+- **The build server compiles code from strangers.** Builds run as an unprivileged user with a time limit and a per-address rate limit, and nothing secret goes in the image, but a public server should also sit behind a host with memory and CPU limits.
 - **MSP430 through the LaunchPad's built-in programmer** may not be possible without TI's closed library.
 
 ## License

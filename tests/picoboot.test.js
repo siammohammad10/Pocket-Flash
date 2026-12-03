@@ -1,0 +1,48 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Picoboot, flashUf2, chipOf } from '../web/js/flash/picoboot.js';
+import { FAMILY } from '../web/js/flash/uf2.js';
+import { FakeBootrom } from './fake-bootrom.js';
+import { makeUf2 } from './uf2-builder.js';
+
+const image = Uint8Array.from({ length: 10000 }, (_, i) => (i * 13) & 0xff);
+
+async function connect(device) {
+  const pb = new Picoboot(device);
+  await pb.open();
+  return pb;
+}
+
+test('recognises RP2040 and RP2350 boot devices', () => {
+  assert.equal(chipOf({ vendorId: 0x2e8a, productId: 0x0003 }), 'RP2040');
+  assert.equal(chipOf({ vendorId: 0x2e8a, productId: 0x000f }), 'RP2350');
+  assert.equal(chipOf({ vendorId: 0x2e8a, productId: 0x000a }), null); // a running Pico's serial port
+});
+
+test('flashes a UF2 to an RP2040, checks it and reboots', async () => {
+  const rom = new FakeBootrom();
+  const progress = [];
+  await flashUf2(await connect(rom), makeUf2(image), { onProgress: p => progress.push(p) });
+  assert.deepEqual([...rom.flash.subarray(0, image.length)], [...image]);
+  assert.deepEqual(rom.rebooted, { pc: 0, sp: 0, delay: 500 });
+  assert.equal(progress.at(-1), 1);
+  assert.equal(rom.commands[0], 0x01, 'asks for exclusive access first');
+});
+
+test('uses REBOOT2 on an RP2350 and skips the absolute-family block', async () => {
+  const rom = new FakeBootrom({ productId: 0x000f });
+  const extra = [{ address: 0x10ffff00, data: new Uint8Array(256), family: FAMILY.ABSOLUTE }];
+  await flashUf2(await connect(rom), makeUf2(image, { family: FAMILY.RP2350_ARM_S, extraBlocks: extra }));
+  assert.deepEqual([...rom.flash.subarray(0, image.length)], [...image]);
+  assert.deepEqual(rom.rebooted, { flags: 0, delay: 500 });
+});
+
+test('refuses a Pico 2 file on a Pico', async () => {
+  const rom = new FakeBootrom();
+  await assert.rejects(flashUf2(await connect(rom), makeUf2(image, { family: FAMILY.RP2350_ARM_S })), /not for the RP2040/);
+});
+
+test('refuses a Pico file on a Pico 2', async () => {
+  const rom = new FakeBootrom({ productId: 0x000f });
+  await assert.rejects(flashUf2(await connect(rom), makeUf2(image)), /not for the RP2350/);
+});

@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <title>PocketFlash</title>
+    <meta name="description" content="Write, build and flash code to Arduino and Raspberry Pi Pico boards from your phone or laptop over USB." />
+    <meta name="theme-color" content="#16181b" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f5f4f0" media="(prefers-color-scheme: light)" />
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="css/app.css?v=1" />
+    <script type="module" src="js/app.js?v=1"></script>
+  </head>
+  <body>
+    <div class="app" data-tab="code">
+      <header class="top">
+        <div class="brand">
+          <img src="icon.svg" alt="" width="26" height="26" />
+          <span>PocketFlash</span>
+        </div>
+        <label class="board-pick">
+          <span class="visually-hidden">Board</span>
+          <select id="board"></select>
+        </label>
+        <button class="icon-btn" id="settings-btn" type="button" aria-label="Settings">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg>
+        </button>
+      </header>
+
+      <div class="notice" id="notice" hidden></div>
+
+      <nav class="tabs" role="tablist" aria-label="Panels">
+        <button role="tab" type="button" data-tab="code" aria-selected="true">Code</button>
+        <button role="tab" type="button" data-tab="output" aria-selected="false">Output<span class="dot" id="output-dot" hidden></span></button>
+        <button role="tab" type="button" data-tab="monitor" aria-selected="false">Monitor</button>
+      </nav>
+
+      <main class="panes">
+        <section class="pane pane-code" aria-label="Code">
+          <div class="toolbar">
+            <label>
+              <span class="visually-hidden">Load an example</span>
+              <select id="examples"></select>
+            </label>
+            <span class="lang" id="lang"></span>
+            <button type="button" class="text-btn" id="save-code">Save</button>
+            <button type="button" class="text-btn" id="open-code">Open</button>
+            <input type="file" id="open-code-input" accept=".ino,.c,.cpp,.h,.txt" hidden />
+          </div>
+          <div class="editor" id="editor">
+            <pre class="gutter" aria-hidden="true"></pre>
+            <textarea
+              spellcheck="false"
+              autocapitalize="off"
+              autocomplete="off"
+              autocorrect="off"
+              wrap="off"
+              aria-label="Code"
+            ></textarea>
+          </div>
+        </section>
+
+        <section class="pane pane-side">
+          <div class="side-tabs" role="tablist" aria-label="Output and monitor">
+            <button role="tab" type="button" data-tab="output" aria-selected="true">Output</button>
+            <button role="tab" type="button" data-tab="monitor" aria-selected="false">Monitor</button>
+          </div>
+
+          <div class="pane-output" aria-label="Output">
+            <div class="hint" id="hint"></div>
+            <div class="progress" id="progress" hidden>
+              <div class="progress-track"><div class="progress-bar" id="progress-bar"></div></div>
+              <span id="progress-label"></span>
+            </div>
+            <pre class="log" id="log" aria-live="polite"></pre>
+            <div class="row">
+              <button type="button" class="btn" id="flash-file">Flash a file</button>
+              <input type="file" id="flash-file-input" hidden />
+              <button type="button" class="text-btn" id="clear-log">Clear</button>
+            </div>
+          </div>
+
+          <div class="pane-monitor" aria-label="Serial monitor">
+            <div class="row">
+              <label class="field">
+                <span>Baud</span>
+                <select id="baud">
+                  <option>9600</option>
+                  <option>19200</option>
+                  <option>38400</option>
+                  <option>57600</option>
+                  <option selected>115200</option>
+                  <option>230400</option>
+                </select>
+              </label>
+              <button type="button" class="btn" id="monitor-connect">Connect</button>
+              <button type="button" class="text-btn" id="monitor-clear">Clear</button>
+            </div>
+            <pre class="monitor" id="monitor-out" aria-live="off"></pre>
+            <form class="send" id="monitor-send">
+              <input id="monitor-input" placeholder="Send to the board" autocomplete="off" autocapitalize="off" disabled />
+              <select id="line-ending" aria-label="Line ending">
+                <option value="\n">Newline</option>
+                <option value="">None</option>
+                <option value="\r">CR</option>
+                <option value="\r\n">CR+LF</option>
+              </select>
+              <button class="btn" id="monitor-send-btn" disabled>Send</button>
+            </form>
+          </div>
+        </section>
+      </main>
+
+      <footer class="actions">
+        <p class="status" id="status" role="status"></p>
+        <button type="button" class="btn" id="build-btn">Build</button>
+        <button type="button" class="btn btn-primary" id="flash-btn">Build and flash</button>
+      </footer>
+    </div>
+
+    <dialog class="sheet" id="choose-dialog" aria-labelledby="choose-title">
+      <form method="dialog">
+        <h2 id="choose-title">Connect your board</h2>
+        <p id="choose-text"></p>
+        <div class="sheet-actions">
+          <button value="cancel" class="text-btn">Cancel</button>
+          <button value="choose" class="btn btn-primary" id="choose-btn">Choose board</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="sheet" id="settings" aria-labelledby="settings-title">
+      <form method="dialog">
+        <h2 id="settings-title">Settings</h2>
+        <label class="field block">
+          <span>Build server</span>
+          <input id="server-url" type="url" placeholder="https://your-build-server.example.com" autocomplete="off" />
+          <small>PocketFlash sends your code here to be compiled. Leave it empty to only flash files you already have.</small>
+        </label>
+        <label class="field block">
+          <span>Connect serial boards with</span>
+          <select id="serial-method">
+            <option value="auto">Automatic</option>
+            <option value="usb">WebUSB (PocketFlash's own drivers, needed on Android)</option>
+            <option value="serial">Web Serial (the computer's drivers)</option>
+          </select>
+        </label>
+        <div class="sheet-actions">
+          <button value="cancel" class="text-btn">Cancel</button>
+          <button value="save" class="btn btn-primary">Save</button>
+        </div>
+      </form>
+    </dialog>
+  </body>
+</html>

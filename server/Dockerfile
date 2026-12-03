@@ -1,0 +1,53 @@
+# PocketFlash build server: Node plus the Arduino AVR and Raspberry Pi Pico toolchains.
+#   docker build -t pocketflash-server server/
+#   docker run -p 8080:8080 pocketflash-server
+FROM node:22-bookworm-slim
+
+ARG ARDUINO_CLI_VERSION=1.1.1
+ARG ARDUINO_AVR_VERSION=1.8.6
+ARG PICO_SDK_VERSION=2.1.1
+ARG PICOTOOL_VERSION=2.1.1
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      ca-certificates curl git cmake make python3 build-essential pkg-config libusb-1.0-0-dev \
+      gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib \
+    && rm -rf /var/lib/apt/lists/*
+
+# arduino-cli
+RUN curl -fsSL "https://github.com/arduino/arduino-cli/releases/download/v${ARDUINO_CLI_VERSION}/arduino-cli_${ARDUINO_CLI_VERSION}_Linux_64bit.tar.gz" \
+      | tar -xz -C /usr/local/bin arduino-cli
+
+# Pico SDK (only TinyUSB is needed from its submodules, for printf over USB) and picotool
+ENV PICO_SDK_PATH=/opt/pico-sdk
+RUN git clone --depth 1 --branch "${PICO_SDK_VERSION}" https://github.com/raspberrypi/pico-sdk.git "$PICO_SDK_PATH" \
+    && git -C "$PICO_SDK_PATH" submodule update --init --depth 1 lib/tinyusb \
+    && git clone --depth 1 --branch "${PICOTOOL_VERSION}" https://github.com/raspberrypi/picotool.git /tmp/picotool \
+    && cmake -S /tmp/picotool -B /tmp/picotool/build -DPICOTOOL_FLAT_INSTALL=1 -DCMAKE_INSTALL_PREFIX=/opt/picotool \
+    && cmake --build /tmp/picotool/build -j"$(nproc)" \
+    && cmake --install /tmp/picotool/build \
+    && rm -rf /tmp/picotool
+
+# Builds run as an unprivileged user. Nothing secret should ever be put in this image.
+RUN useradd --create-home --shell /usr/sbin/nologin builder
+USER builder
+WORKDIR /home/builder
+
+RUN arduino-cli core update-index && arduino-cli core install "arduino:avr@${ARDUINO_AVR_VERSION}"
+
+COPY --chown=builder:builder pico-template /opt/pocketflash-src/pico-template
+COPY --chown=builder:builder prepare-pico.sh /opt/pocketflash-src/prepare-pico.sh
+USER root
+RUN mkdir -p /opt/pocketflash/pico && chown builder:builder /opt/pocketflash/pico
+USER builder
+RUN /opt/pocketflash-src/prepare-pico.sh /opt/pocketflash/pico /opt/picotool/picotool
+
+# Warm the Arduino core cache so the first real build is quick.
+RUN mkdir -p /tmp/warm/sketch \
+    && printf 'void setup(){}\nvoid loop(){}\n' > /tmp/warm/sketch/sketch.ino \
+    && arduino-cli compile --fqbn arduino:avr:uno /tmp/warm/sketch \
+    && rm -rf /tmp/warm
+
+COPY --chown=builder:builder server.js /opt/pocketflash-src/server.js
+ENV PORT=8080 PICO_WORK=/opt/pocketflash/pico
+EXPOSE 8080
+CMD ["node", "/opt/pocketflash-src/server.js"]
