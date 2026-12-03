@@ -12,7 +12,7 @@ ARG PICO_SDK_VERSION=2.1.1
 ARG PICOTOOL_VERSION=2.1.1
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-      ca-certificates curl git cmake make python3 build-essential pkg-config libusb-1.0-0-dev \
+      ca-certificates curl git cmake make python3 python3-serial build-essential pkg-config libusb-1.0-0-dev \
       gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib \
     && rm -rf /var/lib/apt/lists/*
 
