@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BOARDS, examplesFor } from '../web/js/boards.js';
-import { EXAMPLES } from '../web/js/examples.js';
+import { EXAMPLES, exampleCode } from '../web/js/examples.js';
 
 test('every board has examples, a flashing method and a monitor baud rate', () => {
   for (const b of BOARDS) {
@@ -28,4 +28,18 @@ test('C string literals in examples keep their \\n escapes', () => {
       }
     }
   }
+});
+
+test('every example fills in for every board that offers it', () => {
+  for (const b of BOARDS) {
+    for (const e of EXAMPLES[examplesFor(b)]) {
+      const code = exampleCode(e, b);
+      assert.ok(!/\{\{/.test(code), `${b.id} / ${e.name} has an unfilled pin`);
+    }
+  }
+});
+
+test('the server builds for every board', async () => {
+  const { TARGETS } = await import('../server/server.js');
+  for (const b of BOARDS) if (b.fqbn) assert.equal(TARGETS[b.id].fqbn, b.fqbn, `${b.id} builds with a different fqbn`);
 });

@@ -36,6 +36,11 @@ export class WebSerialPort {
     return info.usbVendorId ? `USB serial ${hex(info.usbVendorId, 4)}:${hex(info.usbProductId, 4)}` : 'Serial port';
   }
 
+  get usbIds() {
+    const info = this.port.getInfo();
+    return { vendorId: info.usbVendorId, productId: info.usbProductId };
+  }
+
   async open(baudRate) {
     await this.port.open({ baudRate, bufferSize: 8192 });
     this.writer = this.port.writable.getWriter();

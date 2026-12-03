@@ -35,7 +35,10 @@ export const TARGETS = {
   nano: { kind: 'arduino', fqbn: 'arduino:avr:nano:cpu=atmega328' },
   'nano-old': { kind: 'arduino', fqbn: 'arduino:avr:nano:cpu=atmega328old' },
   mega: { kind: 'arduino', fqbn: 'arduino:avr:mega:cpu=atmega2560' },
-  esp32: { kind: 'arduino', fqbn: 'esp32:esp32:esp32', output: 'esp32' },
+  esp32: { kind: 'arduino', fqbn: 'esp32:esp32:esp32', output: 'esp32', bootloaderAt: 0x1000 },
+  esp32s3: { kind: 'arduino', fqbn: 'esp32:esp32:esp32s3:CDCOnBoot=cdc', output: 'esp32', bootloaderAt: 0x0 },
+  esp32c3: { kind: 'arduino', fqbn: 'esp32:esp32:esp32c3:CDCOnBoot=cdc', output: 'esp32', bootloaderAt: 0x0 },
+  'esp32c3-uart': { kind: 'arduino', fqbn: 'esp32:esp32:esp32c3', output: 'esp32', bootloaderAt: 0x0 },
   pico: { kind: 'pico', sdkBoard: 'pico' },
   pico2: { kind: 'pico', sdkBoard: 'pico2' },
 };
@@ -101,7 +104,9 @@ async function buildArduino(target, code) {
     const log = cleanLog(result.output, [[sketchDir + path.sep, ''], [sketchDir, 'sketch'], [dir, '']]);
     if (result.timedOut) return { ok: false, error: 'The build took too long and was stopped.', log };
     if (result.code !== 0) return { ok: false, error: "The code didn't compile.", log };
-    if (target.output === 'esp32') return { ok: true, filename: 'sketch.ino.merged.bin', bytes: await esp32Image(out, path.join(dir, 'build')), log };
+    if (target.output === 'esp32') {
+      return { ok: true, filename: 'sketch.ino.merged.bin', bytes: await esp32Image(out, path.join(dir, 'build'), target.bootloaderAt), log };
+    }
     const hex = await readFile(path.join(out, 'sketch.ino.hex'));
     return { ok: true, filename: 'sketch.ino.hex', bytes: hex, log };
   } finally {
@@ -109,10 +114,11 @@ async function buildArduino(target, code) {
   }
 }
 
-// The ESP32 needs its second-stage bootloader, partition table and app written at fixed addresses.
+// The ESP32 family needs its second-stage bootloader, partition table and app written at fixed addresses.
 // arduino-esp32 3.x merges them into one image that starts at 0x0; older cores leave the pieces.
-export const ESP32_LAYOUT = [
-  ['sketch.ino.bootloader.bin', 0x1000],
+// The bootloader goes at 0x1000 on the original ESP32 and at 0x0 on the S3 and C3.
+export const esp32Layout = (bootloaderAt = 0x1000) => [
+  ['sketch.ino.bootloader.bin', bootloaderAt],
   ['sketch.ino.partitions.bin', 0x8000],
   ['boot_app0.bin', 0xe000],
   ['sketch.ino.bin', 0x10000],
@@ -129,11 +135,11 @@ async function firstFile(...candidates) {
   return null;
 }
 
-async function esp32Image(out, build) {
+async function esp32Image(out, build, bootloaderAt) {
   const merged = await firstFile(path.join(out, 'sketch.ino.merged.bin'), path.join(build, 'sketch.ino.merged.bin'));
   if (merged) return trimErased(merged);
   const parts = [];
-  for (const [name, offset] of ESP32_LAYOUT) {
+  for (const [name, offset] of esp32Layout(bootloaderAt)) {
     const bytes = await firstFile(path.join(out, name), path.join(build, name));
     if (bytes) parts.push([bytes, offset]);
     else if (name !== 'boot_app0.bin') throw new Error(`The ESP32 build has no ${name}`);

@@ -53,7 +53,11 @@ RUN /opt/pocketflash-src/prepare-pico.sh /opt/pocketflash/pico /opt/picotool/pic
 RUN mkdir -p /tmp/warm/sketch \
     && printf 'void setup(){}\nvoid loop(){}\n' > /tmp/warm/sketch/sketch.ino \
     && arduino-cli compile --fqbn arduino:avr:uno /tmp/warm/sketch \
-    && if [ "$WITH_ESP32" = 1 ]; then arduino-cli compile --fqbn esp32:esp32:esp32 /tmp/warm/sketch; fi \
+    && if [ "$WITH_ESP32" = 1 ]; then \
+         for fqbn in esp32:esp32:esp32 esp32:esp32:esp32s3:CDCOnBoot=cdc esp32:esp32:esp32c3:CDCOnBoot=cdc esp32:esp32:esp32c3; do \
+           arduino-cli compile --fqbn "$fqbn" /tmp/warm/sketch || exit 1; \
+         done; \
+       fi \
     && rm -rf /tmp/warm
 
 COPY --chown=builder:builder server.js /opt/pocketflash-src/server.js

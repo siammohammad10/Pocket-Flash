@@ -2,7 +2,7 @@
 // flashes it over USB, and runs a serial monitor.
 
 import { BOARDS, boardById, examplesFor } from './boards.js';
-import { EXAMPLES } from './examples.js';
+import { EXAMPLES, exampleCode } from './examples.js';
 import { Editor } from './editor.js';
 import { setupProjects } from './projects-ui.js';
 import { GitHub } from './github.js';
@@ -132,7 +132,10 @@ function codeHash(text) {
 
 /** `fromProject` means a project is choosing the board and will put its own code in the editor. */
 function selectBoard(id, { fromProject = false } = {}) {
+  const previous = board;
   const previousKind = examplesFor(board);
+  // an untouched example written for the previous board, to redo with this board's pins
+  const example = fromProject ? null : EXAMPLES[previousKind].find(e => exampleCode(e, previous) === editor.value);
   board = boardById(id);
   const kind = examplesFor(board);
   boardSelect.value = board.id;
@@ -145,14 +148,17 @@ function selectBoard(id, { fromProject = false } = {}) {
     '<option value="">Examples…</option>' + examples.map((e, i) => `<option value="${i}">${e.name}</option>`).join('');
   const kept = fromProject || (projects ? projects.boardChanged(board) : false);
   if (!kept && (previousKind !== kind || !editor.value)) {
-    editor.value = store.get('code.' + kind, examples[0].code);
+    editor.value = store.get('code.' + kind, exampleCode(examples[0], board));
+  } else if (example && previousKind === kind && exampleCode(example, board) !== editor.value) {
+    editor.value = exampleCode(example, board);
+    saveCode(editor.value);
   }
   $('#flash-file-input').accept = board.fileTypes.join(',');
 }
 
 boardSelect.addEventListener('change', () => selectBoard(boardSelect.value));
 selectBoard(board.id);
-editor.value = store.get('code.' + examplesFor(board), EXAMPLES[examplesFor(board)][0].code);
+editor.value = store.get('code.' + examplesFor(board), exampleCode(EXAMPLES[examplesFor(board)][0], board));
 
 projects = setupProjects({
   editor,
@@ -176,11 +182,12 @@ $('#examples').addEventListener('change', e => {
   const example = EXAMPLES[kind][e.target.value];
   e.target.value = '';
   if (!example) return;
-  const isExample = EXAMPLES[kind].some(x => x.code === editor.value);
+  // any board's version of an example counts, so switching between ESP32 boards doesn't ask every time
+  const isExample = EXAMPLES[kind].some(x => BOARDS.some(b => examplesFor(b) === kind && exampleCode(x, b) === editor.value));
   const where = projects?.current ? ` in ${projects.current.name}` : '';
   if (!isExample && editor.value.trim() && !confirm(`Replace your code${where} with the "${example.name}" example?`)) return;
-  editor.value = example.code;
-  saveCode(example.code);
+  editor.value = exampleCode(example, board);
+  saveCode(editor.value);
 });
 
 $('#save-code').addEventListener('click', () => {

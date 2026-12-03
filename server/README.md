@@ -13,7 +13,7 @@ Building the image takes several minutes, because it compiles the Pico project o
 
 ## API
 
-`POST /build` with `{ "board": "uno", "code": "..." }`. Boards: `uno`, `nano`, `nano-old`, `mega`, `esp32`, `pico`, `pico2`. ESP32 builds return `sketch.ino.merged.bin`, one image to write at address 0.
+`POST /build` with `{ "board": "uno", "code": "..." }`. Boards: `uno`, `nano`, `nano-old`, `mega`, `esp32`, `esp32s3`, `esp32c3`, `esp32c3-uart`, `pico`, `pico2`. ESP32 builds return `sketch.ino.merged.bin`, one image to write at address 0.
 
 - Success: `{ "ok": true, "filename": "sketch.ino.hex", "artifact": "<base64>", "log": "..." }`
 - Compile error: `{ "ok": false, "error": "The code didn't compile.", "log": "sketch.ino:3:5: error: ..." }`

@@ -21,6 +21,11 @@ class UsbSerial {
     return `${this.device.productName || 'USB device'} (${this.chip})`;
   }
 
+  /** The USB vendor and product IDs, so flashers can tell which kind of port this is. */
+  get usbIds() {
+    return { vendorId: this.device.vendorId, productId: this.device.productId };
+  }
+
   async claim(interfaceNumber) {
     const d = this.device;
     if (!d.opened) await d.open();

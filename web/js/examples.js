@@ -1,4 +1,5 @@
-// Starter programs for each kind of board.
+// Starter programs for each kind of board. ESP32 examples have {{placeholders}} for pins that differ
+// between chips, filled in from the board's `pins` by exampleCode().
 
 export const EXAMPLES = {
   arduino: [
@@ -129,9 +130,9 @@ void loop() {
   esp32: [
     {
       name: 'Blink',
-      code: `// Blinks the LED on GPIO 2, which most ESP32 dev boards have.
+      code: `// Blinks the board's built-in LED.
 
-const int LED_PIN = 2;
+const int LED_PIN = {{led}};
 
 void setup() {
   pinMode(LED_PIN, OUTPUT);
@@ -149,7 +150,7 @@ void loop() {
       name: 'Hello over serial',
       code: `// Prints a counter every second. Open the Monitor tab at 115200 baud to see it.
 
-const int LED_PIN = 2;
+const int LED_PIN = {{led}};
 int count = 0;
 
 void setup() {
@@ -166,9 +167,10 @@ void loop() {
     },
     {
       name: 'Fade with PWM',
-      code: `// Fades the LED on GPIO 2 up and down with PWM.
+      code: `// Fades an LED on GPIO {{pwm}} up and down with PWM. If your board's LED isn't on that pin,
+// wire an LED and a 220 ohm resistor from GPIO {{pwm}} to GND.
 
-const int LED_PIN = 2;
+const int LED_PIN = {{pwm}};
 
 void setup() {
   pinMode(LED_PIN, OUTPUT);
@@ -188,10 +190,10 @@ void loop() {
     },
     {
       name: 'Read a potentiometer',
-      code: `// Prints the voltage on GPIO 34 ten times a second. Connect a potentiometer's
-// middle pin to GPIO 34 and its outer pins to 3V3 and GND. Monitor at 115200 baud.
+      code: `// Prints the voltage on GPIO {{pot}} ten times a second. Connect a potentiometer's
+// middle pin to GPIO {{pot}} and its outer pins to 3V3 and GND. Monitor at 115200 baud.
 
-const int POT_PIN = 34;
+const int POT_PIN = {{pot}};
 
 void setup() {
   Serial.begin(115200);
@@ -207,7 +209,7 @@ void loop() {
     },
     {
       name: 'I2C scanner',
-      code: `// Lists the addresses of I2C devices on SDA (GPIO 21) and SCL (GPIO 22). Monitor at 115200 baud.
+      code: `// Lists the addresses of I2C devices on SDA (GPIO {{sda}}) and SCL (GPIO {{scl}}). Monitor at 115200 baud.
 
 #include <Wire.h>
 
@@ -406,3 +408,12 @@ int main() {
     },
   ],
 };
+
+/** An example's code for a board, with the board's pins filled in. */
+export function exampleCode(example, board) {
+  return example.code.replace(/\{\{(\w+)\}\}/g, (_, name) => {
+    const pin = board.pins?.[name];
+    if (pin === undefined) throw new Error(`The ${board.name} has no "${name}" pin for the ${example.name} example.`);
+    return String(pin);
+  });
+}

@@ -2,6 +2,18 @@
 
 Newest first.
 
+## 2026-12-03: ESP32-S3 and ESP32-C3
+
+- Boards: ESP32-S3 Dev Module, ESP32-C3 with USB on the chip (SuperMini and similar) and ESP32-C3 with a USB-serial chip (DevKitM-1 and similar). The S3 and the first C3 are built with `CDCOnBoot=cdc`, so `Serial` goes over the chip's own USB port and the Monitor works on the flashing cable.
+- `web/js/flash/esp32.js`: the five-word FLASH_DEFL_BEGIN on the newer ROMs; the USB-Serial/JTAG reset sequence, picked by the port's USB IDs (303a:1001); the RTC watchdog and super watchdog turned off before flashing over that port, with register addresses checked against the esp32s3 and esp32c3 register crates; a second, longer reset for boards with a slow EN pin; no baud change over native USB.
+- Examples have pin placeholders filled from each board, and an untouched example is redone with the new board's pins when you switch boards.
+- The server builds all four ESP32 boards; CI builds Blink and every example for the ESP32, S3 and C3.
+- Tests: 73 pass. The ESP32 model now covers the S3 and C3, both kinds of port, a watchdog that resets the chip partway through a write if it wasn't turned off, and a board that comes out of reset slowly.
+
+**Next:** real board tests (Mohammad). Then Phase 3 (iCE40 FPGAs).
+
+**Not tested yet:** the USB-Serial/JTAG reset and watchdog handling only ran against the model. The model follows esptool's sequence; it can't prove the silicon behaves the same.
+
 ## 2026-12-03: Projects and GitHub
 
 - Projects (`web/js/projects.js`): name and save code with its board, list, open, rename, delete. They autosave as you type and follow you between boards that use the same language (Uno to ESP32), and close when you pick a board that doesn't (Uno to Pico).
