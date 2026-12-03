@@ -2,6 +2,18 @@
 
 Newest first.
 
+## 2026-12-03: MSP430FR6989 through the bootloader
+
+- Board: MSP430FR6989 LaunchPad (the one Mohammad has). Code is C with TI's msp430-gcc 9.3.1.11 and support files 1.212, installed in the server image from TI's download site; four examples (blink, buttons, a timer interrupt, printing over the LaunchPad's USB serial port).
+- Flashing (`web/js/flash/msp430bsl.js`): the FRAM UART BSL from SLAU550 at 9600 8E1 through a USB-serial adapter (DTR to RST, RTS to TEST). Entry sequence, unlock by a deliberate wrong password (which mass-erases an FRAM chip) and then the erased chip's password, 240-byte RX_DATA blocks, CRC_CHECK per range, reset. It refuses to write the security signatures at 0xFF80–0xFF8F and anything outside the chip's FRAM, and refuses the LaunchPad's own USB port (TI, 0x2047) when picking the adapter.
+- All four USB-serial drivers and Web Serial now take a parity setting; tests check the register values for even parity on each chip.
+- `parseIntelHex` also returns the ranges a file fills, so only those are written.
+- Tests: 92 pass. The new model follows SLAU550's entry sequence, packets, CRCs, password and wrong-password erase, and checks memory ranges.
+
+**Next:** CI compiles the MSP430 examples with the real toolchain (it can't be downloaded in this session). Then the eZ-FET write-up, the last Phase 4 item.
+
+**Not tested yet:** the BSL on a real chip, and the wiring. The board's BSL pins (P2.0, P2.1) come from the FR6989 datasheet; where they sit on the LaunchPad's headers wasn't confirmed here.
+
 ## 2026-12-03: Install as an app, offline
 
 - `web/manifest.webmanifest`, PNG and maskable icons, and `web/sw.js`, a service worker that keeps every app file and refreshes them in the background, so a new version appears on the next open. Requests to the build server and GitHub aren't touched.

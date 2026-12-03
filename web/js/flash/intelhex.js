@@ -11,7 +11,8 @@ export class HexError extends Error {
 /**
  * Parses Intel HEX text into one memory image starting at address 0.
  * Gaps are filled with 0xFF, the value of erased flash.
- * Returns { data, size } where size is the end of the highest byte written.
+ * Returns { data, size, segments }: size is the end of the highest byte written, and segments lists the
+ * ranges the file fills, for chips whose bootloader writes only what's given (the MSP430).
  */
 export function parseIntelHex(text, { maxSize = 16 * 1024 * 1024 } = {}) {
   const writes = [];
@@ -70,5 +71,19 @@ export function parseIntelHex(text, { maxSize = 16 * 1024 * 1024 } = {}) {
 
   const image = new Uint8Array(end).fill(0xff);
   for (const w of writes) image.set(w.data, w.at);
-  return { data: image, size: end };
+  return { data: image, size: end, segments: segmentsOf(writes) };
+}
+
+/** The address ranges the file actually fills, merged where they touch: [{ at, data }]. */
+function segmentsOf(writes) {
+  const sorted = [...writes].sort((a, b) => a.at - b.at);
+  const ranges = [];
+  for (const w of sorted) {
+    const last = ranges.at(-1);
+    if (last && w.at <= last.end) last.end = Math.max(last.end, w.at + w.data.length);
+    else ranges.push({ at: w.at, end: w.at + w.data.length });
+  }
+  const image = new Map();
+  for (const w of writes) w.data.forEach((b, i) => image.set(w.at + i, b));
+  return ranges.map(r => ({ at: r.at, data: Uint8Array.from({ length: r.end - r.at }, (_, i) => image.get(r.at + i)) }));
 }

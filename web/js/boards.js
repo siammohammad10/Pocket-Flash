@@ -156,6 +156,25 @@ export const BOARDS = [
     connect: 'Plug the UPduino in. On a computer, its FTDI driver needs switching first; see the README.',
   },
   {
+    id: 'msp430fr6989',
+    name: 'MSP430FR6989 LaunchPad',
+    family: 'msp430',
+    method: 'msp430bsl',
+    language: 'msp430',
+    examples: 'msp430fr6989',
+    mcu: 'msp430fr6989',
+    baud: 9600,
+    monitorBaud: 9600,
+    // info FRAM, then main FRAM including the interrupt vectors and the FRAM above 64 KB
+    memory: [
+      [0x1800, 0x1a00],
+      [0x4400, 0x24000],
+    ],
+    fileTypes: ['.hex'],
+    connect:
+      'Flashing goes through a 3.3 V USB-serial adapter wired to the bootloader pins, not the LaunchPad\'s own USB. See "MSP430" in the README for the wiring.',
+  },
+  {
     id: 'pico',
     name: 'Raspberry Pi Pico',
     family: 'rp2040',

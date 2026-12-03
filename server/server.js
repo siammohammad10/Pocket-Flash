@@ -12,6 +12,7 @@
 //   PICO_WORK         folder with the prepared Pico projects (see prepare-pico.sh)
 //   ARDUINO_CLI       path to arduino-cli (default: arduino-cli)
 //   ICE40_PCF         folder with the iCE40 boards' pin files (default: ./ice40 next to this file)
+//   MSP430_GCC        folder of TI's msp430-gcc (default: /opt/msp430-gcc), with its device files in include/
 //   BUILDS_PER_MINUTE builds one address may start in a minute (default 12)
 
 import http from 'node:http';
@@ -24,6 +25,7 @@ const PORT = Number(process.env.PORT || 8080);
 const ALLOWED = (process.env.ALLOWED_ORIGINS || '*').split(',').map(s => s.trim()).filter(Boolean);
 const PICO_WORK = process.env.PICO_WORK || '/opt/pocketflash/pico';
 const ARDUINO_CLI = process.env.ARDUINO_CLI || 'arduino-cli';
+const MSP430_GCC = process.env.MSP430_GCC || '/opt/msp430-gcc';
 const ICE40_PCF = process.env.ICE40_PCF || path.join(path.dirname(new URL(import.meta.url).pathname), 'ice40');
 
 const MAX_CODE = 200 * 1024; // bytes of source code
@@ -43,6 +45,7 @@ export const TARGETS = {
   'esp32c3-uart': { kind: 'arduino', fqbn: 'esp32:esp32:esp32c3', output: 'esp32', bootloaderAt: 0x0 },
   icebreaker: { kind: 'ice40', device: '--up5k', package: 'sg48', pcf: 'icebreaker.pcf' },
   upduino3: { kind: 'ice40', device: '--up5k', package: 'sg48', pcf: 'upduino3.pcf' },
+  msp430fr6989: { kind: 'msp430', mcu: 'msp430fr6989' },
   pico: { kind: 'pico', sdkBoard: 'pico' },
   pico2: { kind: 'pico', sdkBoard: 'pico2' },
 };
@@ -164,6 +167,31 @@ export function trimErased(image) {
   let end = image.length;
   while (end > 0 && image[end - 1] === 0xff) end--;
   return image.subarray(0, Math.ceil(end / 4) * 4);
+}
+
+// MSP430: TI's msp430-gcc, with the device headers and linker scripts from its support files.
+async function buildMsp430(target, code) {
+  const dir = await mkdtemp(path.join(tmpdir(), 'pf-'));
+  try {
+    await writeFile(path.join(dir, 'main.c'), code);
+    const bin = name => path.join(MSP430_GCC, 'bin', name);
+    const include = path.join(MSP430_GCC, 'include');
+    const clean = text => cleanLog(text, [[dir + path.sep, ''], [dir, ''], [MSP430_GCC, 'msp430-gcc']]);
+    const compile = await run(
+      bin('msp430-elf-gcc'),
+      [`-mmcu=${target.mcu}`, '-I', include, '-L', include, '-Os', '-Wall', '-ffunction-sections', '-fdata-sections', '-Wl,--gc-sections', '-o', 'app.elf', 'main.c'],
+      { cwd: dir },
+    );
+    if (compile.timedOut) return { ok: false, error: 'The build took too long and was stopped.', log: clean(compile.output) };
+    if (compile.code !== 0) return { ok: false, error: "The code didn't compile.", log: clean(compile.output) };
+    const hex = await run(bin('msp430-elf-objcopy'), ['-O', 'ihex', 'app.elf', 'app.hex'], { cwd: dir });
+    if (hex.code !== 0) return { ok: false, error: "The program couldn't be converted to a .hex file.", log: clean(hex.output) };
+    const size = await run(bin('msp430-elf-size'), ['app.elf'], { cwd: dir });
+    const log = clean([compile.output.trim(), size.code === 0 ? size.output.trim() : ''].filter(Boolean).join('\n'));
+    return { ok: true, filename: 'app.hex', bytes: await readFile(path.join(dir, 'app.hex')), log };
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 }
 
 // iCE40 FPGAs: Yosys turns the Verilog into a netlist, nextpnr places and routes it using the board's
@@ -342,7 +370,7 @@ export async function handleBuild(body) {
 
   await slot();
   try {
-    const build = { arduino: buildArduino, pico: buildPico, ice40: buildIce40 }[target.kind];
+    const build = { arduino: buildArduino, pico: buildPico, ice40: buildIce40, msp430: buildMsp430 }[target.kind];
     const result = await build(target, request.code);
     if (!result.ok) return [200, result];
     return [200, { ok: true, filename: result.filename, artifact: result.bytes.toString('base64'), log: result.log }];

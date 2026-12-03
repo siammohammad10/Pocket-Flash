@@ -6,7 +6,7 @@ import { EXAMPLES, exampleCode } from '../web/js/examples.js';
 test('every board has examples, a flashing method and a monitor baud rate', () => {
   for (const b of BOARDS) {
     assert.ok(EXAMPLES[examplesFor(b)]?.length, `${b.id} has no examples`);
-    assert.ok(['stk500v1', 'stk500v2', 'esp32', 'picoboot', 'iceprog'].includes(b.method), `${b.id} has an unknown method`);
+    assert.ok(['stk500v1', 'stk500v2', 'esp32', 'picoboot', 'iceprog', 'msp430bsl'].includes(b.method), `${b.id} has an unknown method`);
     assert.ok(b.monitorBaud > 0, `${b.id} has no monitor baud rate`);
     assert.ok(b.fileTypes.length, `${b.id} takes no files`);
   }

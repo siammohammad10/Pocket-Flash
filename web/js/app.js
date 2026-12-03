@@ -12,6 +12,7 @@ import { flashStk500v1 } from './flash/stk500v1.js';
 import { flashStk500v2 } from './flash/stk500v2.js';
 import { flashEsp32 } from './flash/esp32.js';
 import { flashIce40 } from './flash/iceprog.js';
+import { flashMsp430 } from './flash/msp430bsl.js';
 import { flashUf2 } from './flash/picoboot.js';
 import { openSerial, openPicoboot, openMpsse, rebootPicoIntoBootsel, serialMethod, hasWebUsb, hasWebSerial, isAndroid, cancelled } from './usb/connect.js';
 
@@ -142,7 +143,9 @@ function selectBoard(id, { fromProject = false } = {}) {
   boardSelect.value = board.id;
   store.set('board', board.id);
   $('#hint').textContent = board.connect;
-  $('#lang').textContent = { arduino: 'Arduino sketch', c: 'C with the Pico SDK', verilog: 'Verilog, top module "top"' }[board.language];
+  $('#lang').textContent = { arduino: 'Arduino sketch', c: 'C with the Pico SDK', verilog: 'Verilog, top module "top"', msp430: 'C with msp430-gcc' }[
+    board.language
+  ];
   $('#baud').value = String(board.monitorBaud);
   const examples = EXAMPLES[kind];
   $('#examples').innerHTML =
@@ -193,8 +196,8 @@ $('#examples').addEventListener('change', e => {
 
 $('#save-code').addEventListener('click', () => {
   const base = projects?.current ? projects.current.name.replace(/[^A-Za-z0-9_.-]+/g, '_') : 'sketch';
-  const ext = { arduino: 'ino', verilog: 'v', c: 'c' }[board.language];
-  const name = projects?.current ? `${base}.${ext}` : { arduino: 'sketch.ino', verilog: 'top.v', c: 'main.c' }[board.language];
+  const ext = { arduino: 'ino', verilog: 'v', c: 'c', msp430: 'c' }[board.language];
+  const name = projects?.current ? `${base}.${ext}` : { arduino: 'sketch.ino', verilog: 'top.v', c: 'main.c', msp430: 'main.c' }[board.language];
   const url = URL.createObjectURL(new Blob([editor.value], { type: 'text/plain' }));
   const a = Object.assign(document.createElement('a'), { href: url, download: name });
   a.click();
@@ -289,7 +292,10 @@ async function connectForFlash() {
       ? openPicoboot({ ask })
       : board.method === 'iceprog'
         ? openMpsse({ ask })
-        : openSerial({ baudRate: board.baud, method, ask });
+        : board.method === 'msp430bsl'
+          ? // the bootloader is reached through a separate adapter, never the LaunchPad's own USB (TI, 0x2047)
+            openSerial({ baudRate: 9600, parity: 'even', method, ask, avoidVendors: [0x2047] })
+          : openSerial({ baudRate: board.baud, method, ask });
   let conn = await open(false);
   if (conn) return conn;
   if (board.method === 'picoboot') {
@@ -300,7 +306,9 @@ async function connectForFlash() {
   const text =
     board.method === 'picoboot'
       ? 'Hold BOOTSEL on the Pico while you plug it in, then tap Choose board and pick "RP2 Boot".'
-      : `Plug in the ${board.name}, then tap Choose board and pick it from the list.`;
+      : board.method === 'msp430bsl'
+        ? 'Plug in the USB-serial adapter wired to the MSP430, then tap Choose board and pick the adapter (not the LaunchPad).'
+        : `Plug in the ${board.name}, then tap Choose board and pick it from the list.`;
   if (!(await askToChoose(text))) return null;
   conn = await open(true);
   return conn;
@@ -334,6 +342,12 @@ async function flash(bytes, filename) {
       const text = new TextDecoder().decode(bytes);
       const { data } = parseIntelHex(text, { maxSize: 256 * 1024 });
       await (board.method === 'stk500v1' ? flashStk500v1 : flashStk500v2)(conn, data, board, opts);
+    } else if (board.method === 'msp430bsl') {
+      if (conn.usbIds?.vendorId === 0x2047) {
+        throw new Error("That's the LaunchPad's own USB port, which can't start the MSP430's bootloader. Choose the USB-serial adapter instead.");
+      }
+      const { segments } = parseIntelHex(new TextDecoder().decode(bytes), { maxSize: 0x100000 });
+      await flashMsp430(conn, segments, board, opts);
     } else if (board.method === 'esp32') {
       await flashEsp32(conn, bytes, board, opts);
     } else if (board.method === 'iceprog') {

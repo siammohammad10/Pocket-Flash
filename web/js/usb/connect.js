@@ -41,8 +41,9 @@ export class WebSerialPort {
     return { vendorId: info.usbVendorId, productId: info.usbProductId };
   }
 
-  async open(baudRate) {
-    await this.port.open({ baudRate, bufferSize: 8192 });
+  async open(baudRate, { parity = 'none' } = {}) {
+    this.parity = parity;
+    await this.port.open({ baudRate, parity, bufferSize: 8192 });
     this.writer = this.port.writable.getWriter();
     this.reading = true;
     this.readLoop();
@@ -96,23 +97,24 @@ const serialFilters = USB_FILTERS.filter(f => f.vendorId).map(f => ({ usbVendorI
  * Opens a serial connection. With `ask` false it only uses a device this site already has
  * permission for (no prompt, so it works after a long build). Returns null if there's none.
  */
-export async function openSerial({ baudRate, method, ask }) {
+export async function openSerial({ baudRate, method, ask, parity = 'none', avoidVendors = [] }) {
+  const wanted = vendorId => !avoidVendors.includes(vendorId);
   if (method === 'serial') {
-    let port = (await navigator.serial.getPorts())[0];
+    let port = (await navigator.serial.getPorts()).find(p => wanted(p.getInfo().usbVendorId));
     if (!port && ask) port = await navigator.serial.requestPort({ filters: serialFilters });
     if (!port) return null;
     const conn = new WebSerialPort(port);
-    await conn.open(baudRate);
+    await conn.open(baudRate, { parity });
     return conn;
   }
   if (method === 'usb') {
-    const known = (await navigator.usb.getDevices()).filter(d => !chipOf(d));
+    const known = (await navigator.usb.getDevices()).filter(d => !chipOf(d) && wanted(d.vendorId));
     let device = known[0];
     if (!device && ask) device = await navigator.usb.requestDevice({ filters: USB_FILTERS });
     if (!device) return null;
     const conn = await driverFor(device);
     if (!conn) throw new Error(`PocketFlash doesn't have a driver for this USB device (${hex(device.vendorId, 4)}:${hex(device.productId, 4)}).`);
-    await conn.open(baudRate);
+    await conn.open(baudRate, { parity });
     return conn;
   }
   throw new Error('This browser can\'t reach USB devices. Use Chrome on Android, or Chrome or Edge on a computer.');

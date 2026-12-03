@@ -2,6 +2,7 @@
 // Usage: node server/smoke-test.mjs http://localhost:8080
 import { EXAMPLES, VERILOG_EXAMPLES, exampleCode } from '../web/js/examples.js';
 import { boardById } from '../web/js/boards.js';
+import { parseIntelHex } from '../web/js/flash/intelhex.js';
 
 const server = process.argv[2] || 'http://localhost:8080';
 
@@ -70,8 +71,19 @@ check('icebreaker: a Verilog error comes back with the line', !badVerilog.ok && 
 const unpinned = await build('upduino3', 'module top(input clk, output nope);\n  assign nope = clk;\nendmodule\n');
 check('upduino3: a port with no pin is explained', !unpinned.ok && /board's pin names/.test(unpinned.log), unpinned.log);
 
+// MSP430: Intel HEX with the reset vector at 0xFFFE
+{
+  const r = await build('msp430fr6989', EXAMPLES.msp430fr6989[0].code);
+  const segments = r.ok ? parseIntelHex(Buffer.from(r.artifact, 'base64').toString(), { maxSize: 0x24000 }).segments : [];
+  const resetVector = segments.some(seg => seg.at <= 0xfffe && seg.at + seg.data.length >= 0x10000);
+  const inFram = segments.every(seg => seg.at >= 0x4400);
+  check('msp430fr6989: Blink builds to Intel HEX with a reset vector', r.ok && resetVector && inFram, r.ok ? `${segments.map(seg => `0x${seg.at.toString(16)}+${seg.data.length}`).join(' ')}\n${r.log}` : r.log);
+  const badC = await build('msp430fr6989', '#include <msp430.h>\nint main(void) { return nope; }\n');
+  check('msp430fr6989: a compile error comes back with the line', !badC.ok && /main\.c:2:\d+/.test(badC.log) && !badC.log.includes('/tmp/'), badC.log);
+}
+
 // Every example the app offers should compile: one board per kind, and every ESP32 chip, since their pins differ.
-const perBoard = [['arduino', 'uno'], ['esp32', 'esp32'], ['esp32', 'esp32s3'], ['esp32', 'esp32c3'], ['c', 'pico'], ['icebreaker', 'icebreaker'], ['upduino', 'upduino3']];
+const perBoard = [['arduino', 'uno'], ['esp32', 'esp32'], ['esp32', 'esp32s3'], ['esp32', 'esp32c3'], ['c', 'pico'], ['icebreaker', 'icebreaker'], ['upduino', 'upduino3'], ['msp430fr6989', 'msp430fr6989']];
 for (const [kind, board] of perBoard) {
   for (const example of EXAMPLES[kind]) {
     const r = await build(board, exampleCode(example, boardById(board)));

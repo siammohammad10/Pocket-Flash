@@ -4,14 +4,14 @@
 
 Write code for a microcontroller on your phone, plug the board in with a USB-C cable, and flash it. PocketFlash is a web app that talks to boards over USB straight from the browser, so it works in Chrome on Android and on a laptop, with nothing to install.
 
-> **Status:** Phases 1 and 2 and most of 3 are written. Building works for Arduino Uno, Nano, Mega, ESP32, ESP32-S3, ESP32-C3, Raspberry Pi Pico boards and the iCEBreaker and UPduino FPGA boards, and the flashers and USB drivers pass tests against software models of the bootloaders. It has **not been tried on real boards yet**; that's the next step.
+> **Status:** Phases 1 to 3 are written, and the MSP430 part of Phase 4. Building works for Arduino Uno, Nano, Mega, ESP32, ESP32-S3, ESP32-C3, Raspberry Pi Pico boards and the iCEBreaker and UPduino FPGA boards, and the flashers and USB drivers pass tests against software models of the bootloaders. It has **not been tried on real boards yet**; that's the next step.
 
 ## What works so far
 
 | | |
 | --- | --- |
-| **Boards** | Arduino Uno, Arduino Nano (new and old bootloader), Arduino Mega 2560, ESP32 Dev Module, ESP32-S3 Dev Module, ESP32-C3 (with its own USB, like the SuperMini, or with a USB-serial chip), Raspberry Pi Pico, Raspberry Pi Pico 2, iCEBreaker and UPduino v3 (iCE40 UP5K FPGAs) |
-| **Code** | An editor with examples for each board: blink, serial, PWM, analog input, an I²C scanner, and a Wi-Fi scan on the ESP32. Arduino sketches, C with the Pico SDK, or Verilog for the FPGAs. |
+| **Boards** | Arduino Uno, Arduino Nano (new and old bootloader), Arduino Mega 2560, ESP32 Dev Module, ESP32-S3 Dev Module, ESP32-C3 (with its own USB, like the SuperMini, or with a USB-serial chip), Raspberry Pi Pico, Raspberry Pi Pico 2, iCEBreaker and UPduino v3 (iCE40 UP5K FPGAs), MSP430FR6989 LaunchPad |
+| **Code** | An editor with examples for each board: blink, serial, PWM, analog input, an I²C scanner, and a Wi-Fi scan on the ESP32. Arduino sketches, C with the Pico SDK or msp430-gcc, or Verilog for the FPGAs. |
 | **Projects** | Name and save your code with its board, keep as many projects as you like, and switch between them. They autosave in the browser. |
 | **GitHub** | Open a sketch from any GitHub link, push a project to a repo, and pull changes made elsewhere. Arduino projects are saved as `folder/folder.ino`, so the Arduino IDE opens them too. |
 | **Build** | Sends the code to a build server, which compiles it with arduino-cli or the Pico SDK and sends back a `.hex`, `.bin` or `.uf2`. Compiler errors show with their line numbers. |
@@ -33,6 +33,7 @@ You need Chrome on Android, or Chrome or Edge on a computer. Safari and iPhones 
    - **Arduino:** plug it in normally. On a phone you need a USB-C OTG adapter or cable.
    - **ESP32:** plug it in normally. If the bootloader doesn't answer, hold the BOOT button while you tap Flash and let go once it starts writing.
    - **ESP32-S3:** use the port marked USB, not UART. Programs built here send `Serial` over that port, so the Monitor works on the same cable.
+   - **MSP430 LaunchPad:** flashing goes through a USB-serial adapter wired to the chip; see [MSP430](#msp430).
    - **iCEBreaker or UPduino:** plug it in normally. On a phone that's all; on a computer, see [FPGA boards](#fpga-boards) first.
    - **Pico:** the first time, hold the BOOTSEL button while you plug it in, then let go. After that, if the Pico is running a program with USB serial on (any example here), PocketFlash restarts it into BOOTSEL by itself.
 5. Tap **Choose board** and pick it from the list. After the first time, PocketFlash remembers it.
@@ -75,6 +76,27 @@ The full lists are in [`server/ice40/`](server/ice40/).
 - **Windows:** use [Zadig](https://zadig.akeo.ie/) to give the board's first interface the WinUSB driver: Options → List all devices, pick the board's FTDI device (for the iCEBreaker, the one ending in "Interface 0"), and Replace Driver. This is the same change iceprog needs on Windows. The iCEBreaker's second interface keeps working as a serial port.
 - **macOS:** the built-in FTDI driver may keep Chrome from taking the chip. I haven't found a reliable fix yet; use a phone or a Linux machine.
 
+## MSP430
+
+The MSP430FR6989 LaunchPad's own USB port goes to its eZ-FET debugger, which speaks TI's debug protocol and can't start the chip's bootloader. So PocketFlash flashes the MSP430 the way TI's BSL Scripter does: through the bootloader (BSL) in the chip's ROM, over a 3.3 V USB-serial adapter (CP2102, CH340 or FTDI) wired to the chip. The LaunchPad's USB is still what the Monitor tab reads from.
+
+**Wiring** (the adapter must use 3.3 V logic; 5 V will damage the MSP430):
+
+| Adapter | LaunchPad |
+| --- | --- |
+| GND | GND |
+| TX | P2.1 (BSL receive) |
+| RX | P2.0 (BSL transmit) |
+| DTR | RST: remove the RST jumper on the J101 block and use the pin on the MSP430's side |
+| RTS | TEST: remove the TST jumper on J101 and use the pin on the MSP430's side |
+| 3.3 V | 3V3, if the LaunchPad isn't powered from its own USB |
+
+P2.0 and P2.1 are the BSL pins in the MSP430FR6989's datasheet; find them by the labels next to the LaunchPad's headers. Put the RST and TST jumpers back to use the LaunchPad's debugger again.
+
+**What happens when you flash:** PocketFlash opens the adapter at 9600 baud with even parity, pulses TEST twice while holding RST low to start the BSL, then unlocks it. The BSL's password is the chip's interrupt vectors, which PocketFlash can't know, so it sends a wrong one on purpose. On FRAM chips that erases the chip, after which the erased chip's password (32 bytes of 0xFF) works. Then it writes the program in 240-byte blocks, compares the BSL's CRC of each range with its own, and resets the chip.
+
+PocketFlash won't write the JTAG and BSL signatures at 0xFF80–0xFF8F, since wrong values there can lock the chip for good.
+
 ## How it works
 
 ```
@@ -102,6 +124,7 @@ The full lists are in [`server/ice40/`](server/ice40/).
 - **Arduino Mega flashing** uses STK500 version 2, which the Mega's bootloader speaks: framed, checksummed messages, 256-byte pages, and an extended address for flash above 128 KB.
 - **ESP32 flashing** speaks the ROM bootloader's serial protocol, the one esptool uses: the board's DTR and RTS lines drive EN and IO0 through two transistors, so toggling them restarts the chip into its bootloader. PocketFlash syncs, checks which chip it is, switches to 460800 baud where the USB driver allows it, sends the image zlib-compressed in 1 KB blocks, and compares the flash's MD5 with the image's before restarting the board. The server sends one merged image (bootloader, partition table and app) that goes at address 0. The S3 and C3 differ in a few places: their ROM takes an extra word when a write begins, and through the chip's own USB port (the USB-Serial/JTAG controller) the reset takes a different DTR/RTS sequence and the watchdogs have to be turned off first, both as esptool does. Each ESP32 example is filled in with the right pins for the chip.
 - **FPGA flashing** follows iceprog: the FTDI chip switches to MPSSE, its SPI engine, holds the FPGA in reset with CRESET, wakes the SPI flash, erases 64 KB blocks, writes 256-byte pages, reads every page back, then releases CRESET and checks CDONE, which the FPGA raises once it has loaded the design.
+- **MSP430 flashing** uses the FRAM chips' UART bootloader protocol from TI's SLAU550: packets with a CRC-16-CCITT, an ACK byte for each, and the RST/TEST entry sequence driven by DTR and RTS. See [MSP430](#msp430).
 - **Pico flashing** uses PICOBOOT, the boot ROM's USB interface: exclusive access, leave XIP mode, erase 4 KB sectors, write 256-byte pages, read back, reboot. It reads the UF2 the Pico SDK makes, and skips the extra block the SDK adds for the RP2350. A running Pico SDK program with USB serial has a small reset interface; PocketFlash sends it the request picotool uses to restart the Pico into BOOTSEL.
 - **Builds.** The server keeps one ready-made Pico project per board, so a build only recompiles your `main.c` and relinks, which takes well under a second. Arduino builds use arduino-cli with a warm cache.
 
@@ -111,7 +134,7 @@ The full lists are in [`server/ice40/`](server/ice40/).
 npm test
 ```
 
-The flashers are tested against software models of the Arduino Optiboot and Mega bootloaders, the ESP32's ROM loader, the Pico's boot ROM, and an FPGA board's FTDI chip, SPI flash and FPGA, which check the commands the same way the real ones do: wrong signatures, bad checksums, data that doesn't read back, the wrong ESP32 variant, Pico files on a Pico 2, unerased flash, page alignment. The USB drivers are checked against register values captured from the Linux drivers. The Pico side was also checked with real UF2 files from the Pico SDK.
+The flashers are tested against software models of the Arduino Optiboot and Mega bootloaders, the ESP32's ROM loader, the Pico's boot ROM, and an FPGA board's FTDI chip, SPI flash and FPGA, the MSP430's bootloader, which check the commands the same way the real ones do: wrong signatures, bad checksums, data that doesn't read back, the wrong ESP32 variant, Pico files on a Pico 2, unerased flash, page alignment. The USB drivers are checked against register values captured from the Linux drivers. The Pico side was also checked with real UF2 files from the Pico SDK.
 
 On GitHub, CI builds the server's Docker image, compiles Blink for every board and every example the app offers, and sends a deliberate compile error to check the error comes back with its line number.
 
@@ -152,6 +175,7 @@ web/                     the app (plain HTML, CSS and JavaScript modules, no bui
   js/flash/stk500v2.js   Arduino Mega bootloader protocol
   js/flash/esp32.js      ESP32 ROM bootloader protocol
   js/flash/md5.js        MD5, to check what the ESP32 wrote
+  js/flash/msp430bsl.js  MSP430 FRAM bootloader (BSL)
   js/flash/iceprog.js    iCE40 FPGA boards: MPSSE and the SPI flash
   js/flash/intelhex.js   .hex files
   js/flash/picoboot.js   Pico boot ROM protocol
@@ -186,7 +210,7 @@ tests/                   unit tests, with models of the bootloaders
 - [x] Try building in the browser with YoWASP: it works, but downloads about 310 MB, so it isn't in the app (see below)
 
 **Phase 4: MSP430 and offline**
-- [ ] MSP430 flashing through the serial bootloader (BSL)
+- [x] MSP430 flashing through the serial bootloader (BSL), for the MSP430FR6989 LaunchPad
 - [ ] Look into programming through the LaunchPad's eZ-FET
 - [x] Install as an app (PWA) and cache what's possible for offline use
 

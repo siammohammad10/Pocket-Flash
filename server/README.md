@@ -1,6 +1,6 @@
 # PocketFlash build server
 
-Compiles code sent from the app and returns a file to flash. Plain Node, no packages. The Docker image holds the toolchains: arduino-cli with the AVR and ESP32 cores, the Pico SDK with the Arm compiler and picotool, and Yosys, nextpnr-ice40 and icestorm for the iCE40 FPGA boards.
+Compiles code sent from the app and returns a file to flash. Plain Node, no packages. The Docker image holds the toolchains: arduino-cli with the AVR and ESP32 cores, the Pico SDK with the Arm compiler and picotool, Yosys, nextpnr-ice40 and icestorm for the iCE40 FPGA boards, and TI's msp430-gcc with its device files.
 
 ## Run it
 
@@ -13,7 +13,7 @@ Building the image takes several minutes, because it compiles the Pico project o
 
 ## API
 
-`POST /build` with `{ "board": "uno", "code": "..." }`. Boards: `uno`, `nano`, `nano-old`, `mega`, `esp32`, `esp32s3`, `esp32c3`, `esp32c3-uart`, `icebreaker`, `upduino3`, `pico`, `pico2`. ESP32 builds return `sketch.ino.merged.bin`, one image to write at address 0. FPGA builds take Verilog with a top module called `top` and return `top.bin`.
+`POST /build` with `{ "board": "uno", "code": "..." }`. Boards: `uno`, `nano`, `nano-old`, `mega`, `esp32`, `esp32s3`, `esp32c3`, `esp32c3-uart`, `icebreaker`, `upduino3`, `msp430fr6989`, `pico`, `pico2`. ESP32 builds return `sketch.ino.merged.bin`, one image to write at address 0. FPGA builds take Verilog with a top module called `top` and return `top.bin`. MSP430 builds return `app.hex`.
 
 - Success: `{ "ok": true, "filename": "sketch.ino.hex", "artifact": "<base64>", "log": "..." }`
 - Compile error: `{ "ok": false, "error": "The code didn't compile.", "log": "sketch.ino:3:5: error: ..." }`

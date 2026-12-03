@@ -1,12 +1,20 @@
 // USB-serial drivers written against WebUSB, for Chrome on Android where the browser talks to the
 // USB chip itself. Each driver turns its chip's control requests into the same small interface:
 //
-//   open(baudRate)  setSignals({ dtr, rts })  write(bytes)  close()
+//   open(baudRate, { parity })  setSignals({ dtr, rts })  write(bytes)  close()
+//
+// `parity` is 'none' (the default), 'even' or 'odd'; the MSP430's bootloader needs even.
 //   queue: a ByteQueue that fills with everything the board sends
 //
 // The request sequences follow the Linux kernel drivers (cdc-acm, ch341, cp210x, ftdi_sio).
 
 import { ByteQueue, sleep } from '../bytes.js';
+
+const PARITY = { none: 0, odd: 1, even: 2 };
+function parityCode(parity = 'none') {
+  if (!(parity in PARITY)) throw new Error(`Unknown parity "${parity}".`);
+  return PARITY[parity];
+}
 
 class UsbSerial {
   constructor(device) {
@@ -109,7 +117,9 @@ export class CdcAcm extends UsbSerial {
     return control && data ? { control: control.interfaceNumber, data: data.interfaceNumber } : null;
   }
 
-  async open(baudRate) {
+  async open(baudRate, { parity = 'none' } = {}) {
+    this.parity = parity;
+    parityCode(parity);
     const d = this.device;
     if (!d.opened) await d.open();
     if (!d.configuration) await d.selectConfiguration(1);
@@ -125,9 +135,10 @@ export class CdcAcm extends UsbSerial {
   }
 
   async setBaudRate(baudRate) {
-    // SET_LINE_CODING: baud (32-bit), 1 stop bit, no parity, 8 data bits
+    // SET_LINE_CODING: baud (32-bit), 1 stop bit, parity, 8 data bits
     const coding = new Uint8Array(7);
     new DataView(coding.buffer).setUint32(0, baudRate, true);
+    coding[5] = parityCode(this.parity);
     coding[6] = 8;
     await this.control('class', 'interface', 0x20, 0, this.controlInterface, coding);
   }
@@ -169,13 +180,20 @@ export class Ch34x extends UsbSerial {
     return { reg1312: (factor & 0xff00) | divisor, reg0f2c: factor & 0xff };
   }
 
-  async open(baudRate) {
+  /** The line control register: RX and TX on, 8 data bits, 1 stop bit, and the parity bits from the Linux driver. */
+  static lineControl(parity = 'none') {
+    return 0xc3 | { none: 0, odd: 0x08, even: 0x18 }[parity];
+  }
+
+  async open(baudRate, { parity = 'none' } = {}) {
+    parityCode(parity);
+    this.parity = parity;
     await this.claim(0);
     this.endpoints(0);
     const out = (request, value, index) => this.control('vendor', 'device', request, value, index);
     await out(0xa1, 0, 0); // serial init
     await this.setBaudRate(baudRate);
-    await out(0x9a, 0x2518, 0x00c3); // line control: enable RX and TX, 8 data bits, no parity, 1 stop bit
+    await out(0x9a, 0x2518, Ch34x.lineControl(parity));
     await out(0xa1, 0x501f, 0xd90a);
     await this.setBaudRate(baudRate);
     await this.setSignals({ dtr: true, rts: true });
@@ -205,12 +223,13 @@ export class Cp210x extends UsbSerial {
     return device.vendorId === 0x10c4 && [0xea60, 0xea70, 0xea71].includes(device.productId);
   }
 
-  async open(baudRate) {
+  async open(baudRate, { parity = 'none' } = {}) {
+    this.parity = parity;
     await this.claim(0);
     this.endpoints(0);
     this.interfaceNumber = 0;
     await this.request(0x00, 0x0001); // IFC_ENABLE
-    await this.request(0x03, 0x0800); // SET_LINE_CTL: 8 data bits, no parity, 1 stop bit
+    await this.request(0x03, 0x0800 | (parityCode(parity) << 4)); // SET_LINE_CTL: 8 data bits, parity, 1 stop bit
     await this.setBaudRate(baudRate);
     await this.setSignals({ dtr: true, rts: true });
     this.startReading();
@@ -285,7 +304,8 @@ export class Ftdi extends UsbSerial {
     return { value, index };
   }
 
-  async open(baudRate) {
+  async open(baudRate, { parity = 'none' } = {}) {
+    this.parity = parity;
     const d = this.device;
     if (!d.opened) await d.open();
     if (!d.configuration) await d.selectConfiguration(1);
@@ -298,7 +318,7 @@ export class Ftdi extends UsbSerial {
     const out = (request, value) => this.control('vendor', 'device', request, value, this.port);
     await out(0x00, 0x0000); // reset
     await this.setBaudRate(baudRate);
-    await out(0x04, 0x0008); // 8 data bits, no parity, 1 stop bit
+    await out(0x04, 0x0008 | (parityCode(parity) << 8)); // 8 data bits, parity, 1 stop bit
     await out(0x02, 0x0000); // no flow control
     await out(0x09, 2); // latency timer 2 ms, so bootloader replies come back quickly
     await this.setSignals({ dtr: true, rts: true });

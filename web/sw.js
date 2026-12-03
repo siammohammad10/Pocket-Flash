@@ -31,6 +31,7 @@ const FILES = [
   'js/flash/iceprog.js',
   'js/flash/intelhex.js',
   'js/flash/md5.js',
+  'js/flash/msp430bsl.js',
   'js/flash/picoboot.js',
   'js/flash/stk500v1.js',
   'js/flash/stk500v2.js',

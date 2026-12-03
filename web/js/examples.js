@@ -636,6 +636,130 @@ endmodule
     },
   ],
 };
+
+// MSP430FR6989 LaunchPad: LED1 (red) on P1.0, LED2 (green) on P9.7, buttons S1 on P1.1 and S2 on P1.2,
+// and the LaunchPad's USB serial port (the backchannel UART) on eUSCI_A1, P3.4 and P3.5.
+EXAMPLES.msp430fr6989 = [
+  {
+    name: 'Blink',
+    code: `// Blinks the LaunchPad's red and green LEDs in turn.
+
+#include <msp430.h>
+
+int main(void) {
+    WDTCTL = WDTPW | WDTHOLD;   // stop the watchdog timer
+    P1DIR |= BIT0;              // LED1, red, on P1.0
+    P9DIR |= BIT7;              // LED2, green, on P9.7
+    P1OUT |= BIT0;
+    P9OUT &= ~BIT7;
+    PM5CTL0 &= ~LOCKLPM5;       // FRAM chips start with their pins locked; unlock them
+
+    for (;;) {
+        P1OUT ^= BIT0;
+        P9OUT ^= BIT7;
+        __delay_cycles(500000);  // about half a second at the 1 MHz the chip starts with
+    }
+}
+`,
+  },
+  {
+    name: 'Buttons light the LEDs',
+    code: `// The red LED is on while S1 is held, the green one while S2 is held.
+
+#include <msp430.h>
+
+int main(void) {
+    WDTCTL = WDTPW | WDTHOLD;
+    P1DIR |= BIT0;              // red LED
+    P9DIR |= BIT7;              // green LED
+    P1DIR &= ~(BIT1 | BIT2);    // S1 on P1.1, S2 on P1.2
+    P1REN |= BIT1 | BIT2;       // the buttons connect to ground, so turn on pull-up resistors
+    P1OUT |= BIT1 | BIT2;
+    PM5CTL0 &= ~LOCKLPM5;
+
+    for (;;) {
+        if (P1IN & BIT1) P1OUT &= ~BIT0; else P1OUT |= BIT0;
+        if (P1IN & BIT2) P9OUT &= ~BIT7; else P9OUT |= BIT7;
+    }
+}
+`,
+  },
+  {
+    name: 'Timer interrupt',
+    code: `// Toggles the red LED twice a second from a timer interrupt, while the CPU sleeps in between.
+
+#include <msp430.h>
+
+int main(void) {
+    WDTCTL = WDTPW | WDTHOLD;
+    P1DIR |= BIT0;
+    P1OUT &= ~BIT0;
+    PM5CTL0 &= ~LOCKLPM5;
+
+    // SMCLK from the 1 MHz DCO
+    CSCTL0_H = CSKEY_H;
+    CSCTL1 = DCOFSEL_0;
+    CSCTL2 = SELA__VLOCLK | SELS__DCOCLK | SELM__DCOCLK;
+    CSCTL3 = DIVA__1 | DIVS__1 | DIVM__1;
+    CSCTL0_H = 0;
+
+    // Timer A0 counts SMCLK / 8 = 125 kHz up to 62500: an interrupt every half second
+    TA0CCR0 = 62500 - 1;
+    TA0CCTL0 = CCIE;
+    TA0CTL = TASSEL__SMCLK | ID__8 | MC__UP | TACLR;
+
+    __bis_SR_register(LPM0_bits | GIE);  // sleep with interrupts on
+}
+
+void __attribute__((interrupt(TIMER0_A0_VECTOR))) timer_a0(void) {
+    P1OUT ^= BIT0;
+}
+`,
+  },
+  {
+    name: 'Hello over serial',
+    code: `// Prints a counter every second over the LaunchPad's USB serial port.
+// Open the Monitor tab at 9600 baud and connect to the LaunchPad (not the adapter used for flashing).
+
+#include <msp430.h>
+#include <stdio.h>
+
+static void uart_print(const char *s) {
+    while (*s) {
+        while (!(UCA1IFG & UCTXIFG)) {}
+        UCA1TXBUF = *s++;
+    }
+}
+
+int main(void) {
+    WDTCTL = WDTPW | WDTHOLD;
+    P1DIR |= BIT0;
+    P3SEL0 |= BIT4 | BIT5;      // P3.4 and P3.5 to eUSCI_A1: the LaunchPad's backchannel UART
+    P3SEL1 &= ~(BIT4 | BIT5);
+    PM5CTL0 &= ~LOCKLPM5;
+
+    CSCTL0_H = CSKEY_H;         // SMCLK = 1 MHz
+    CSCTL1 = DCOFSEL_0;
+    CSCTL2 = SELA__VLOCLK | SELS__DCOCLK | SELM__DCOCLK;
+    CSCTL3 = DIVA__1 | DIVS__1 | DIVM__1;
+    CSCTL0_H = 0;
+
+    UCA1CTLW0 = UCSWRST | UCSSEL__SMCLK;
+    UCA1BRW = 6;                                 // 9600 baud from 1 MHz, from TI's baud rate table
+    UCA1MCTLW = UCOS16 | UCBRF_8 | 0x2000;
+    UCA1CTLW0 &= ~UCSWRST;
+
+    char line[40];
+    for (unsigned count = 0;; count++) {
+        snprintf(line, sizeof line, "Hello from PocketFlash %u\\r\\n", count);
+        uart_print(line);
+        P1OUT ^= BIT0;
+        __delay_cycles(1000000);
+    }
+}
+`,
+  },
+];
 Object.assign(EXAMPLES, VERILOG_EXAMPLES);
 
 /** An example's code for a board, with the board's pins filled in. */

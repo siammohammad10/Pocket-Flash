@@ -111,3 +111,38 @@ test('reads the FTDI chip type from the device version', () => {
   assert.equal(Ftdi.chipType({ deviceVersionMajor: 7 }), 'FT2232H');
   assert.equal(Ftdi.chipType({ deviceVersionMajor: 9 }), 'FT232H');
 });
+
+test('sets even parity on every kind of USB-serial chip, for the MSP430 bootloader', async () => {
+  const vendor = n => [{ interfaceNumber: 0, alternates: [{ interfaceClass: 0xff, endpoints: bulk(n) }] }];
+  const control = (device, request) => device.calls.filter(c => c[0] === 'control' && c[3] === request).at(-1);
+
+  const ch340 = fakeDevice({ vendorId: 0x1a86, productId: 0x7523, interfaces: vendor(2) });
+  await (await driverFor(ch340)).open(9600, { parity: 'even' });
+  const lcr = ch340.calls.find(c => c[0] === 'control' && c[3] === 0x9a && c[4] === 0x2518);
+  assert.equal(lcr[5], 0xdb, 'CH340 line control 0xDB');
+  assert.equal(Ch34x.lineControl('none'), 0xc3);
+
+  const cp = fakeDevice({ vendorId: 0x10c4, productId: 0xea60, interfaces: vendor(1) });
+  await (await driverFor(cp)).open(9600, { parity: 'even' });
+  assert.equal(control(cp, 0x03)[4], 0x0820, 'CP210x SET_LINE_CTL');
+
+  const ftdi = fakeDevice({ vendorId: 0x0403, productId: 0x6001, interfaces: vendor(1) });
+  await (await driverFor(ftdi)).open(9600, { parity: 'even' });
+  assert.equal(control(ftdi, 0x04)[4], 0x0208, 'FTDI SET_DATA');
+
+  const cdc = fakeDevice({
+    vendorId: 0x2341,
+    productId: 0x0043,
+    interfaces: [
+      { interfaceNumber: 0, alternates: [{ interfaceClass: 0x02, interfaceSubclass: 0x02, endpoints: [] }] },
+      { interfaceNumber: 1, alternates: [{ interfaceClass: 0x0a, endpoints: bulk(3) }] },
+    ],
+  });
+  const port = await driverFor(cdc);
+  await port.open(9600, { parity: 'even' });
+  assert.equal(control(cdc, 0x20)[6][5], 2, 'CDC line coding parity byte');
+  await port.setBaudRate(115200);
+  assert.equal(control(cdc, 0x20)[6][5], 2, 'changing the baud rate keeps the parity');
+
+  await assert.rejects((await driverFor(fakeDevice({ vendorId: 0x10c4, productId: 0xea60, interfaces: vendor(1) }))).open(9600, { parity: 'mark' }), /Unknown parity/);
+});

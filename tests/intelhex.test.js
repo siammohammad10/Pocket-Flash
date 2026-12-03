@@ -41,3 +41,15 @@ test('rejects a file without the end record', () => {
 test('rejects data past the end of flash', () => {
   assert.throws(() => parseIntelHex([record(0, 0x7ff0, new Array(32).fill(0)), ':00000001FF'].join('\n'), { maxSize: 0x8000 }), /past the end/);
 });
+
+test('lists the ranges a file fills, merging ones that touch', async () => {
+  const { parseIntelHex } = await import('../web/js/flash/intelhex.js');
+  const rec = (addr, bytes, type = 0) => {
+    const b = [bytes.length, addr >> 8, addr & 0xff, type, ...bytes];
+    const sum = (-b.reduce((a, c) => a + c, 0)) & 0xff;
+    return ':' + [...b, sum].map(x => x.toString(16).padStart(2, '0')).join('').toUpperCase();
+  };
+  const text = [rec(0x4402, [3, 4]), rec(0x4400, [1, 2]), rec(0xfffe, [0x00, 0x44]), rec(0, [0x00, 0x01], 4), rec(0x0002, [9]), ':00000001FF'].join('\n');
+  const { segments } = parseIntelHex(text, { maxSize: 0x30000 });
+  assert.deepEqual(segments.map(s => [s.at, [...s.data]]), [[0x4400, [1, 2, 3, 4]], [0xfffe, [0x00, 0x44]], [0x10002, [9]]]);
+});
