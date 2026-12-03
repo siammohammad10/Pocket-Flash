@@ -515,3 +515,12 @@ function checkSupport() {
   if (isAndroid() && !hasWebUsb()) notice.textContent += ' Update Chrome to get WebUSB.';
 }
 checkSupport();
+
+/* ---------- Offline ---------- */
+
+// The service worker keeps the app's files so it opens without a connection, and lets it be installed.
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {
+    // not available here (a private window, or opened as a file); the app works the same online
+  });
+}

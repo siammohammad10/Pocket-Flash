@@ -2,6 +2,14 @@
 
 Newest first.
 
+## 2026-12-03: Install as an app, offline
+
+- `web/manifest.webmanifest`, PNG and maskable icons, and `web/sw.js`, a service worker that keeps every app file and refreshes them in the background, so a new version appears on the next open. Requests to the build server and GitHub aren't touched.
+- A test checks the service worker lists every file in `web/`, and that the manifest's icons exist.
+- Checked in Chromium: no installability or manifest errors, and after going offline the app reloads and works (board picker, examples).
+
+**Next:** MSP430, once Mohammad says which FR LaunchPad he has and says go on the plan (serial bootloader through a USB-serial adapter, msp430-gcc on the server).
+
 ## 2026-12-03: Phase 3, iCE40 FPGAs
 
 - Boards: iCEBreaker and UPduino v3 (iCE40 UP5K). Verilog with a top module `top`, ports named after the board's pins; the pin files are in `server/ice40/` (the iCEBreaker's from its published pcf, the UPduino's RGB pins from a published UPduino v3 pcf).

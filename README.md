@@ -19,6 +19,7 @@ Write code for a microcontroller on your phone, plug the board in with a USB-C c
 | **FPGA** | Builds Verilog with Yosys, nextpnr and icepack, and shows how much of the chip the design uses and how fast it can run. Flashes the bitstream into the board's SPI flash and checks that the FPGA configured. |
 | **Flash a file** | Flash a `.hex`, `.bin` (ESP32 merged image or iCE40 bitstream) or `.uf2` you already have, with no build server needed. |
 | **Serial monitor** | Read what the board prints and send it text, at the usual baud rates. |
+| **Install and offline** | Install it from Chrome's menu and it opens like an app, even with no connection. Writing code, projects and flashing files you already have work offline; building and GitHub need the internet. |
 | **Phone and laptop** | One panel at a time with tabs on a phone, side by side on a wider screen. Light and dark themes follow the device. |
 
 ## Using it
@@ -143,6 +144,8 @@ web/                     the app (plain HTML, CSS and JavaScript modules, no bui
   js/projects.js         saved projects
   js/projects-ui.js      the Projects sheet and GitHub dialogs
   js/github.js           reading and writing files through GitHub's API
+  sw.js                  keeps the app's files for offline use
+  manifest.webmanifest   the name and icons used when it's installed
   js/usb/drivers.js      WebUSB drivers: CDC-ACM, CH340, CP210x, FTDI
   js/usb/connect.js      choosing a device; Web Serial on laptops
   js/flash/stk500v1.js   Arduino Uno and Nano bootloader protocol
@@ -185,7 +188,7 @@ tests/                   unit tests, with models of the bootloaders
 **Phase 4: MSP430 and offline**
 - [ ] MSP430 flashing through the serial bootloader (BSL)
 - [ ] Look into programming through the LaunchPad's eZ-FET
-- [ ] Install as an app (PWA) and cache what's possible for offline use
+- [x] Install as an app (PWA) and cache what's possible for offline use
 
 ### Building FPGA designs in the browser
 
