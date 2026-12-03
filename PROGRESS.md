@@ -11,7 +11,9 @@ Newest first.
 - Projects and GitHub handle `.v` files (`folder/top.v`).
 - Tests: 81 pass. The new model covers the MPSSE engine, a 25-series SPI flash (write enable, busy, AND-only programming, page wrap, power-down) and the FPGA's CRESET/CDONE, and checks the flasher never touches the bus while the FPGA is running. Every Verilog example was built here with Yosys 0.33 and nextpnr 0.6; CI builds them with the versions in the Docker image.
 
-**Next:** try YoWASP for building in the browser. Then Phase 4 (MSP430).
+- Tried YoWASP for building in the browser, in Node: Yosys + nextpnr + icepack built the iCEBreaker Blink in about 4 s, but the packages download 79 MB and 234 MB (nextpnr loads every chip database). Not added to the app; the README explains why.
+
+**Next:** Phase 4 (MSP430). Needs a plan first.
 
 **Not tested yet:** flashing a real FPGA board. On computers, the system FTDI driver has to be switched off first; the README says how, but those steps weren't tried here.
 

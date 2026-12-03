@@ -180,12 +180,16 @@ tests/                   unit tests, with models of the bootloaders
 **Phase 3: FPGA**
 - [x] Verilog builds for iCE40 (Yosys, nextpnr, icepack)
 - [x] Flashing iCEBreaker and UPduino over FTDI
-- [ ] Try building in the browser with YoWASP
+- [x] Try building in the browser with YoWASP: it works, but downloads about 310 MB, so it isn't in the app (see below)
 
 **Phase 4: MSP430 and offline**
 - [ ] MSP430 flashing through the serial bootloader (BSL)
 - [ ] Look into programming through the LaunchPad's eZ-FET
 - [ ] Install as an app (PWA) and cache what's possible for offline use
+
+### Building FPGA designs in the browser
+
+[YoWASP](https://yowasp.org/) packages Yosys, nextpnr and icepack as WebAssembly, which would let FPGA builds run on the phone with no server. I tried it (`@yowasp/yosys` 0.71 and `@yowasp/nextpnr-ice40` 0.12): the iCEBreaker Blink example built to a complete bitstream in about 4 seconds. That was in Node; I haven't run it in a browser yet. The catch is size. Yosys is a 79 MB download, and nextpnr fetches all of its chip databases, 234 MB, even for one chip. That's too much for a phone, so builds stay on the server. A trimmed nextpnr with only the UP5K database would bring it down a lot; that's an idea for later.
 
 ## Risks I already know about
 
