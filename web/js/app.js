@@ -4,6 +4,8 @@
 import { BOARDS, boardById, examplesFor } from './boards.js';
 import { EXAMPLES } from './examples.js';
 import { Editor } from './editor.js';
+import { setupProjects } from './projects-ui.js';
+import { GitHub } from './github.js';
 import { buildOnServer, BuildError } from './build.js';
 import { parseIntelHex } from './flash/intelhex.js';
 import { flashStk500v1 } from './flash/stk500v1.js';
@@ -41,6 +43,9 @@ const settings = {
   },
   get method() {
     return store.get('method', 'auto');
+  },
+  get token() {
+    return store.get('github-token', '');
   },
 };
 
@@ -107,8 +112,17 @@ const boardSelect = $('#board');
 boardSelect.innerHTML = BOARDS.map(b => `<option value="${b.id}">${b.name}</option>`).join('');
 
 const editor = new Editor($('#editor'), {
-  onChange: value => store.set('code.' + examplesFor(board), value),
+  onChange: value => saveCode(value),
 });
+
+/** Code goes into the open project, or with none open, into this browser's scratch copy for the board's kind. */
+function saveCode(value) {
+  if (!projects?.edited(value)) saveScratch(value);
+}
+function saveScratch(value) {
+  store.set('code.' + examplesFor(board), value);
+}
+let projects = null;
 
 function codeHash(text) {
   let h = 0;
@@ -116,7 +130,8 @@ function codeHash(text) {
   return `${board.id}:${h}:${text.length}`;
 }
 
-function selectBoard(id) {
+/** `fromProject` means a project is choosing the board and will put its own code in the editor. */
+function selectBoard(id, { fromProject = false } = {}) {
   const previousKind = examplesFor(board);
   board = boardById(id);
   const kind = examplesFor(board);
@@ -128,7 +143,8 @@ function selectBoard(id) {
   const examples = EXAMPLES[kind];
   $('#examples').innerHTML =
     '<option value="">Examples…</option>' + examples.map((e, i) => `<option value="${i}">${e.name}</option>`).join('');
-  if (previousKind !== kind || !editor.value) {
+  const kept = fromProject || (projects ? projects.boardChanged(board) : false);
+  if (!kept && (previousKind !== kind || !editor.value)) {
     editor.value = store.get('code.' + kind, examples[0].code);
   }
   $('#flash-file-input').accept = board.fileTypes.join(',');
@@ -138,20 +154,38 @@ boardSelect.addEventListener('change', () => selectBoard(boardSelect.value));
 selectBoard(board.id);
 editor.value = store.get('code.' + examplesFor(board), EXAMPLES[examplesFor(board)][0].code);
 
+projects = setupProjects({
+  editor,
+  board: () => board,
+  boardName: id => boardById(id).name,
+  kindOf: examplesFor,
+  openBoard: id => selectBoard(id, { fromProject: true }),
+  saveScratch,
+  token: () => settings.token,
+  status,
+  log,
+  confirm: text => confirm(text),
+});
+if (projects.current) {
+  selectBoard(projects.current.board, { fromProject: true });
+  editor.value = projects.current.code;
+}
+
 $('#examples').addEventListener('change', e => {
   const kind = examplesFor(board);
   const example = EXAMPLES[kind][e.target.value];
   e.target.value = '';
   if (!example) return;
-  const saved = store.get('code.' + kind, '');
   const isExample = EXAMPLES[kind].some(x => x.code === editor.value);
-  if (saved && !isExample && editor.value.trim() && !confirm(`Replace your code with the "${example.name}" example?`)) return;
+  const where = projects?.current ? ` in ${projects.current.name}` : '';
+  if (!isExample && editor.value.trim() && !confirm(`Replace your code${where} with the "${example.name}" example?`)) return;
   editor.value = example.code;
-  store.set('code.' + kind, example.code);
+  saveCode(example.code);
 });
 
 $('#save-code').addEventListener('click', () => {
-  const name = board.language === 'arduino' ? 'sketch.ino' : 'main.c';
+  const base = projects?.current ? projects.current.name.replace(/[^A-Za-z0-9_.-]+/g, '_') : 'sketch';
+  const name = board.language === 'arduino' ? `${base}.ino` : projects?.current ? `${base}.c` : 'main.c';
   const url = URL.createObjectURL(new Blob([editor.value], { type: 'text/plain' }));
   const a = Object.assign(document.createElement('a'), { href: url, download: name });
   a.click();
@@ -164,7 +198,7 @@ $('#open-code-input').addEventListener('change', async e => {
   e.target.value = '';
   if (!file) return;
   editor.value = await file.text();
-  store.set('code.' + examplesFor(board), editor.value);
+  saveCode(editor.value);
 });
 
 /* ---------- Building ---------- */
@@ -429,14 +463,24 @@ $('#monitor-clear').addEventListener('click', () => (monitorOut.textContent = ''
 $('#settings-btn').addEventListener('click', () => {
   $('#server-url').value = settings.server;
   $('#serial-method').value = settings.method;
+  $('#github-token').value = settings.token;
   $('#settings').showModal();
 });
 $('#settings').addEventListener('close', () => {
   if ($('#settings').returnValue !== 'save') return;
   store.set('server', $('#server-url').value.trim());
   store.set('method', $('#serial-method').value);
+  const token = $('#github-token').value.trim();
+  const tokenChanged = token !== settings.token;
+  store.set('github-token', token);
   status('Settings saved');
   checkSupport();
+  if (token && tokenChanged) {
+    new GitHub(token)
+      .login()
+      .then(login => status(`Settings saved. Signed in to GitHub as ${login}`, 'ok'))
+      .catch(e => status(e.message, 'bad'));
+  }
 });
 
 /* ---------- Browser support ---------- */

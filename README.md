@@ -4,14 +4,16 @@
 
 Write code for a microcontroller on your phone, plug the board in with a USB-C cable, and flash it. PocketFlash is a web app that talks to boards over USB straight from the browser, so it works in Chrome on Android and on a laptop, with nothing to install.
 
-> **Status:** Phases 1 and most of 2 are written. Building works for Arduino Uno, Nano, Mega, ESP32 and Raspberry Pi Pico boards, and the flashers and USB drivers pass tests against software models of the bootloaders. It has **not been tried on real boards yet**; that's the next step.
+> **Status:** Phases 1 and 2 are written. Building works for Arduino Uno, Nano, Mega, ESP32 and Raspberry Pi Pico boards, and the flashers and USB drivers pass tests against software models of the bootloaders. It has **not been tried on real boards yet**; that's the next step.
 
 ## What works so far
 
 | | |
 | --- | --- |
 | **Boards** | Arduino Uno, Arduino Nano (new and old bootloader), Arduino Mega 2560, ESP32 Dev Module, Raspberry Pi Pico, Raspberry Pi Pico 2 |
-| **Code** | An editor with examples for each board: blink, serial, PWM, analog input, an I²C scanner, and a Wi-Fi scan on the ESP32. Arduino sketches, or C with the Pico SDK. Your code is saved in the browser. |
+| **Code** | An editor with examples for each board: blink, serial, PWM, analog input, an I²C scanner, and a Wi-Fi scan on the ESP32. Arduino sketches, or C with the Pico SDK. |
+| **Projects** | Name and save your code with its board, keep as many projects as you like, and switch between them. They autosave in the browser. |
+| **GitHub** | Open a sketch from any GitHub link, push a project to a repo, and pull changes made elsewhere. Arduino projects are saved as `folder/folder.ino`, so the Arduino IDE opens them too. |
 | **Build** | Sends the code to a build server, which compiles it with arduino-cli or the Pico SDK and sends back a `.hex`, `.bin` or `.uf2`. Compiler errors show with their line numbers. |
 | **Flash** | Arduino: resets the board into its bootloader and writes the program page by page, then reads it back to check it. ESP32: resets into the ROM bootloader, sends the image compressed, and checks it with MD5. Pico: writes straight through the chip's USB boot interface, checks it, and restarts the board. A Pico already running a PocketFlash program is restarted into BOOTSEL for you. |
 | **Flash a file** | Flash a `.hex`, `.bin` (ESP32 merged image) or `.uf2` you already have, with no build server needed. |
@@ -30,7 +32,21 @@ You need Chrome on Android, or Chrome or Edge on a computer. Safari and iPhones 
    - **ESP32:** plug it in normally. If the bootloader doesn't answer, hold the BOOT button while you tap Flash and let go once it starts writing.
    - **Pico:** the first time, hold the BOOTSEL button while you plug it in, then let go. After that, if the Pico is running a program with USB serial on (any example here), PocketFlash restarts it into BOOTSEL by itself.
 5. Tap **Choose board** and pick it from the list. After the first time, PocketFlash remembers it.
-6. Open the **Monitor** tab and tap **Connect** to see what your program prints. A Pico appears as a new device after it restarts, so you choose it once more.
+6. Tap the folder button above the code to save it as a project, or push it to GitHub.
+7. Open the **Monitor** tab and tap **Connect** to see what your program prints. A Pico appears as a new device after it restarts, so you choose it once more.
+
+## GitHub
+
+Opening code from a public repo works without signing in: tap the folder button, then **Open from GitHub**, and paste a link to a sketch's folder or file.
+
+To push, PocketFlash needs a GitHub token, because GitHub's normal sign-in can't run from a page with no server behind it:
+
+1. On GitHub, go to Settings → Developer settings → Personal access tokens → [Fine-grained tokens](https://github.com/settings/personal-access-tokens/new).
+2. Under **Repository access**, choose **Only select repositories** and pick the repos for your sketches.
+3. Under **Permissions → Repository permissions**, set **Contents** to **Read and write**. Nothing else is needed.
+4. Pick an expiration, generate the token, and paste it into PocketFlash's settings.
+
+The token is kept in this browser's storage and only sent to `api.github.com`. Anything else running on the same site address could read it, so only use PocketFlash from a site you trust, and give the token access to only the repos it needs. Every push is one commit. If the file changed on GitHub since you last pulled, PocketFlash refuses the push and asks you to pull first, so nothing gets overwritten.
 
 ## How it works
 
@@ -97,6 +113,9 @@ web/                     the app (plain HTML, CSS and JavaScript modules, no bui
   js/app.js              the page: boards, editor, build, flash, monitor
   js/boards.js           the boards and their settings
   js/examples.js         starter programs for each kind of board
+  js/projects.js         saved projects
+  js/projects-ui.js      the Projects sheet and GitHub dialogs
+  js/github.js           reading and writing files through GitHub's API
   js/usb/drivers.js      WebUSB drivers: CDC-ACM, CH340, CP210x, FTDI
   js/usb/connect.js      choosing a device; Web Serial on laptops
   js/flash/stk500v1.js   Arduino Uno and Nano bootloader protocol
@@ -127,7 +146,7 @@ tests/                   unit tests, with models of the bootloaders
 - [x] Reboot a running Pico into BOOTSEL without pressing the button
 - [x] More examples for each board (PWM, analog input, I²C)
 - [ ] ESP32-S3 and ESP32-C3
-- [ ] Save projects; open and push them to GitHub
+- [x] Save projects; open and push them to GitHub
 
 **Phase 3: FPGA**
 - [ ] Verilog builds for iCE40 (Yosys, nextpnr, icepack)

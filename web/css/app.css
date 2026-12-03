@@ -406,6 +406,9 @@ input {
   color: var(--muted);
   font-size: 13px;
 }
+.field small a {
+  color: var(--accent);
+}
 
 .send {
   display: flex;
@@ -526,6 +529,155 @@ input {
   justify-content: flex-end;
   gap: 12px;
   margin-top: 8px;
+}
+
+/* ---------- Projects ---------- */
+
+.project-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 180px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  font-weight: 600;
+  cursor: pointer;
+}
+.project-btn svg {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+.project-btn #project-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.project-btn.unsaved #project-name {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.sheet h3 {
+  margin: 20px 0 8px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.project-current {
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+.project-current p {
+  margin-bottom: 12px;
+}
+.project-current .send {
+  margin-bottom: 12px;
+}
+.field.block.tight {
+  margin-bottom: 6px;
+}
+.project-meta {
+  margin: 0 0 10px;
+  font-size: 13px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.sheet .project-meta {
+  margin-bottom: 10px;
+}
+.project-meta a {
+  color: var(--accent);
+}
+.project-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 38vh;
+  overflow: auto;
+}
+.project-list li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-bottom: 1px solid var(--line);
+}
+.project-list li:last-child {
+  border-bottom: 0;
+}
+.project-row {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  padding: 10px 4px;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.project-row-name {
+  max-width: 100%;
+  font-weight: 600;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.project-row-meta {
+  font-size: 13px;
+  color: var(--muted);
+}
+.icon-btn.small {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-color: transparent;
+  background: none;
+  color: var(--muted);
+}
+.icon-btn.small svg {
+  width: 16px;
+  height: 16px;
+}
+.icon-btn.small:hover {
+  color: var(--bad);
+}
+#project-list-empty {
+  margin-top: 14px;
+}
+.sheet h2:focus {
+  outline: none;
+}
+#project-new-name {
+  font-family: var(--ui);
+}
+.project-more {
+  margin-top: 14px;
+  gap: 4px 16px;
+}
+.field-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 12px;
+}
+.form-error {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: rgba(194, 65, 47, 0.1);
+  color: var(--bad) !important;
+  font-size: 14px;
+}
+.sheet .field input {
+  width: 100%;
 }
 
 /* ---------- Wider screens: code beside output ---------- */

@@ -4,12 +4,12 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <title>PocketFlash</title>
-    <meta name="description" content="Write, build and flash code to Arduino and Raspberry Pi Pico boards from your phone or laptop over USB." />
+    <meta name="description" content="Write, build and flash code to Arduino, ESP32 and Raspberry Pi Pico boards from your phone or laptop over USB." />
     <meta name="theme-color" content="#16181b" media="(prefers-color-scheme: dark)" />
     <meta name="theme-color" content="#f5f4f0" media="(prefers-color-scheme: light)" />
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="css/app.css?v=2" />
-    <script type="module" src="js/app.js?v=2"></script>
+    <link rel="stylesheet" href="css/app.css?v=3" />
+    <script type="module" src="js/app.js?v=3"></script>
   </head>
   <body>
     <div class="app" data-tab="code">
@@ -43,8 +43,10 @@
               <select id="examples"></select>
             </label>
             <span class="lang" id="lang"></span>
-            <button type="button" class="text-btn" id="save-code">Save</button>
-            <button type="button" class="text-btn" id="open-code">Open</button>
+            <button type="button" class="project-btn" id="projects-btn" aria-haspopup="dialog">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5v10a1.5 1.5 0 0 0 1.5 1.5h14a1.5 1.5 0 0 0 1.5-1.5v-8A1.5 1.5 0 0 0 19 8h-7l-2-2.5H5A1.5 1.5 0 0 0 3.5 7z" /></svg>
+              <span class="visually-hidden">Projects: </span><span id="project-name">Not saved</span>
+            </button>
             <input type="file" id="open-code-input" accept=".ino,.c,.cpp,.h,.txt" hidden />
           </div>
           <div class="editor" id="editor">
@@ -129,6 +131,93 @@
       </form>
     </dialog>
 
+    <dialog class="sheet" id="projects" aria-labelledby="projects-title">
+      <form method="dialog">
+        <h2 id="projects-title" tabindex="-1" autofocus>Projects</h2>
+
+        <div id="project-open" class="project-current" hidden>
+          <label class="field block tight">
+            <span>Name</span>
+            <input id="project-rename" autocomplete="off" />
+          </label>
+          <p class="project-meta" id="project-meta"></p>
+          <p class="project-meta" id="project-link" hidden>On GitHub: <a target="_blank" rel="noopener"></a></p>
+          <div class="row">
+            <button type="button" class="btn" id="project-pull">Pull</button>
+            <button type="button" class="btn" id="project-push">Push to GitHub</button>
+            <button type="button" class="text-btn" id="project-close">Close project</button>
+          </div>
+        </div>
+
+        <div id="project-none" class="project-current" hidden>
+          <p>The code in the editor isn't saved as a project. Name it to keep it alongside your others.</p>
+          <div class="send" id="project-save-row">
+            <input id="project-new-name" placeholder="Project name" autocomplete="off" aria-label="Project name" form="project-save-form" />
+            <button class="btn btn-primary" form="project-save-form">Save</button>
+          </div>
+          <div class="row">
+            <button type="button" class="btn" id="project-push-new">Push to GitHub</button>
+          </div>
+        </div>
+
+        <h3 id="project-list-title">Your projects</h3>
+        <ul class="project-list" id="project-list"></ul>
+        <p class="project-meta" id="project-list-empty">Projects you save show up here.</p>
+
+        <div class="row project-more">
+          <button type="button" class="text-btn" id="project-open-github">Open from GitHub</button>
+          <button type="button" class="text-btn" id="open-code">Open a file</button>
+          <button type="button" class="text-btn" id="save-code">Save to a file</button>
+        </div>
+        <div class="sheet-actions">
+          <button value="close" class="btn">Done</button>
+        </div>
+      </form>
+      <form id="project-save-form"></form>
+    </dialog>
+
+    <dialog class="sheet" id="github-dialog" aria-labelledby="github-title">
+      <form id="github-form">
+        <h2 id="github-title">Open from GitHub</h2>
+        <div id="github-open-fields">
+          <label class="field block">
+            <span>Link or path</span>
+            <input id="github-location" placeholder="github.com/you/repo/tree/main/blink" autocomplete="off" autocapitalize="off" spellcheck="false" />
+            <small>A link to a sketch's folder or file, or owner/repo/folder. Public repos work without a token.</small>
+          </label>
+        </div>
+        <div id="github-push-fields">
+          <div id="github-new-target">
+            <label class="field block">
+              <span>Repo</span>
+              <input id="github-repo" placeholder="owner/repo" autocomplete="off" autocapitalize="off" spellcheck="false" />
+            </label>
+            <div class="field-pair">
+              <label class="field block">
+                <span>Folder</span>
+                <input id="github-folder" autocomplete="off" autocapitalize="off" spellcheck="false" />
+              </label>
+              <label class="field block">
+                <span>Branch</span>
+                <input id="github-branch" placeholder="default" autocomplete="off" autocapitalize="off" spellcheck="false" />
+              </label>
+            </div>
+          </div>
+          <p class="project-meta" id="github-target"></p>
+          <label class="field block">
+            <span>Commit message</span>
+            <input id="github-message" autocomplete="off" />
+          </label>
+          <p class="project-meta" id="github-token-note" hidden>Pushing needs a GitHub token. Add one in Settings.</p>
+        </div>
+        <p class="form-error" id="github-error" role="alert" hidden></p>
+        <div class="sheet-actions">
+          <button type="submit" value="cancel" class="text-btn" formnovalidate>Cancel</button>
+          <button type="submit" value="go" class="btn btn-primary" id="github-submit">Open</button>
+        </div>
+      </form>
+    </dialog>
+
     <dialog class="sheet" id="settings" aria-labelledby="settings-title">
       <form method="dialog">
         <h2 id="settings-title">Settings</h2>
@@ -136,6 +225,16 @@
           <span>Build server</span>
           <input id="server-url" type="url" placeholder="https://your-build-server.example.com" autocomplete="off" />
           <small>PocketFlash sends your code here to be compiled. Leave it empty to only flash files you already have.</small>
+        </label>
+        <label class="field block">
+          <span>GitHub token</span>
+          <input id="github-token" type="password" placeholder="github_pat_…" autocomplete="off" spellcheck="false" />
+          <small>
+            Needed to push projects to GitHub; opening public repos works without it.
+            <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Make a fine-grained token</a>
+            with access to only the repos you'll use and <strong>Contents: read and write</strong>. It's kept in this browser
+            and only sent to GitHub.
+          </small>
         </label>
         <label class="field block">
           <span>Connect serial boards with</span>

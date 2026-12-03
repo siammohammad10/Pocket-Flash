@@ -2,6 +2,18 @@
 
 Newest first.
 
+## 2026-12-03: Projects and GitHub
+
+- Projects (`web/js/projects.js`): name and save code with its board, list, open, rename, delete. They autosave as you type and follow you between boards that use the same language (Uno to ESP32), and close when you pick a board that doesn't (Uno to Pico).
+- GitHub (`web/js/github.js`): open a sketch from a link to a repo, folder or file (public repos need no token), push a project as one commit, and pull. Pushes send the sha from the last pull, so GitHub refuses them if the file changed in the meantime. A first push never overwrites an existing file. Arduino sketches go in `folder/folder.ino`, Pico code in `folder/main.c`.
+- Pushing uses a fine-grained token kept in the browser, set in Settings. The README says how to make one with access to only the needed repos.
+- The Projects sheet replaces the Save and Open buttons; opening and saving files moved into it.
+- Tests: 65 pass, including a model of GitHub's contents API (`tests/fake-github.js`) that checks tokens and shas. The whole flow was also run in Chromium against that model: save, reload, switch boards, open from a link, push, a refused push after a change on GitHub, pull, push a new project, rename, delete. Checked at 390 px and 1280 px in light and dark.
+
+**Next:** real board tests (Mohammad). Then Phase 3 (iCE40 FPGAs), or ESP32-S3 and C3.
+
+**Tested against the real GitHub:** opening a folder link and a file path from this repo. **Not yet:** pushing to the real GitHub. That was only tested against the model, since it needs a token for a repo of Mohammad's.
+
 ## 2026-12-03: Phase 2 (ESP32, Mega, Pico reboot, examples)
 
 - Arduino Mega 2560 flashing with STK500v2 (`web/js/flash/stk500v2.js`), tested against a model of the Mega's bootloader, including addresses above 128 KB.
