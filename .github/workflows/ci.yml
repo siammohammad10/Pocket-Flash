@@ -17,7 +17,14 @@ jobs:
 
   build-server:
     # Builds the Docker image with the real toolchains and compiles real programs for every board.
+    # On main it also builds every example ahead of time for the app (the Pages workflow publishes them),
+    # and publishes the image, which builds on GitHub run in.
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      MAIN: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -27,11 +34,31 @@ jobs:
         run: docker build -t pocketflash-server server/
       - name: Start it
         run: |
-          docker run -d --name pf -p 8080:8080 -e BUILDS_PER_MINUTE=100 pocketflash-server
+          docker run -d --name pf -p 8080:8080 -e BUILDS_PER_MINUTE=1000 -e MAX_RUNNING=3 pocketflash-server
           for i in $(seq 1 30); do curl -sf localhost:8080/health && exit 0; sleep 1; done
           docker logs pf; exit 1
       - name: Build Blink and every example
         run: node server/smoke-test.mjs http://localhost:8080
+      - name: Build every example ahead of time
+        if: env.MAIN == 'true'
+        run: node server/prebuild.mjs http://localhost:8080 prebuilt
+      - name: Keep them for the Pages workflow
+        if: env.MAIN == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: prebuilt
+          path: prebuilt
+          retention-days: 30
+      - name: Publish the image for builds on GitHub
+        if: env.MAIN == 'true'
+        env:
+          IMAGE: ghcr.io/siammohammad10/pocketflash-server
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker tag pocketflash-server "$IMAGE:latest"
+          docker tag pocketflash-server "$IMAGE:${{ github.sha }}"
+          docker push -q "$IMAGE:latest"
+          docker push -q "$IMAGE:${{ github.sha }}"
       - name: Server log
         if: failure()
         run: docker logs pf

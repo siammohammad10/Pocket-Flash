@@ -5,8 +5,9 @@ import { BOARDS, boardById, examplesFor } from './boards.js';
 import { EXAMPLES, exampleCode } from './examples.js';
 import { Editor } from './editor.js';
 import { setupProjects } from './projects-ui.js';
-import { GitHub } from './github.js';
-import { buildOnServer, BuildError } from './build.js';
+import { GitHub, parseGitHubLocation } from './github.js';
+import { GitHubBuilder } from './github-build.js';
+import { buildOnServer, BuildError, findPrebuilt, fromBuildResult } from './build.js';
 import { parseIntelHex } from './flash/intelhex.js';
 import { flashStk500v1 } from './flash/stk500v1.js';
 import { flashStk500v2 } from './flash/stk500v2.js';
@@ -48,6 +49,9 @@ const settings = {
   },
   get token() {
     return store.get('github-token', '');
+  },
+  get buildsRepo() {
+    return store.get('builds-repo', '');
   },
 };
 
@@ -215,6 +219,43 @@ $('#open-code-input').addEventListener('change', async e => {
 
 /* ---------- Building ---------- */
 
+let githubBuilder = null; // kept between builds, so the workflow is only checked once
+
+/** Gets a file to flash for this code: an example built ahead of time, the build server, or GitHub. */
+async function compile(code) {
+  const prebuilt = await findPrebuilt(board, code);
+  if (prebuilt) {
+    log('This example was built ahead of time, so it flashes right away.', 'dim');
+    return prebuilt;
+  }
+  if (settings.server) return buildOnServer(settings.server, board, code);
+  if (settings.buildsRepo) {
+    const location = parseGitHubLocation(settings.buildsRepo);
+    if (!location) throw new BuildError(`"${settings.buildsRepo}" isn't a GitHub repo. In Settings, write it as your-name/repo-name.`);
+    if (!settings.token) throw new BuildError('Building on GitHub needs a GitHub token. Add one in Settings.');
+    const key = `${location.owner}/${location.repo}:${settings.token}`;
+    if (githubBuilder?.key !== key) githubBuilder = Object.assign(new GitHubBuilder(new GitHub(settings.token), location), { key });
+    log(`Building on GitHub in ${githubBuilder.name}. This takes about a minute.`, 'dim');
+    let result;
+    try {
+      result = await githubBuilder.build(board.id, code, {
+        onStatus: text => {
+          log(text, 'dim');
+          status(text + '…');
+        },
+      });
+    } catch (e) {
+      if (e.name === 'GitHubError') throw new BuildError(e.message);
+      throw e;
+    }
+    return fromBuildResult(result, 'The build on GitHub failed.');
+  }
+  throw new BuildError(
+    'Nothing is set up to build your own code yet. The examples flash without building. ' +
+      'For your own code, turn on building with GitHub in Settings (free), or add a build server.',
+  );
+}
+
 async function build() {
   const code = editor.value;
   status('Building…');
@@ -222,7 +263,7 @@ async function build() {
   progress(null);
   const started = performance.now();
   try {
-    const result = await buildOnServer(settings.server, board, code);
+    const result = await compile(code);
     if (result.log.trim()) log(result.log.trim(), 'dim');
     artifact = { board: board.id, bytes: result.bytes, filename: result.filename, codeHash: codeHash(code) };
     const seconds = ((performance.now() - started) / 1000).toFixed(1);
@@ -493,12 +534,14 @@ $('#settings-btn').addEventListener('click', () => {
   $('#server-url').value = settings.server;
   $('#serial-method').value = settings.method;
   $('#github-token').value = settings.token;
+  $('#builds-repo').value = settings.buildsRepo;
   $('#settings').showModal();
 });
 $('#settings').addEventListener('close', () => {
   if ($('#settings').returnValue !== 'save') return;
   store.set('server', $('#server-url').value.trim());
   store.set('method', $('#serial-method').value);
+  store.set('builds-repo', $('#builds-repo').value.trim());
   const token = $('#github-token').value.trim();
   const tokenChanged = token !== settings.token;
   store.set('github-token', token);
@@ -522,9 +565,10 @@ function checkSupport() {
     notice.textContent =
       "This browser can't talk to USB devices, so you can write and build code here but not flash it. " +
       'Use Chrome on Android, or Chrome or Edge on a computer. Safari and iPhones don\'t support it.';
-  } else if (!settings.server) {
+  } else if (!settings.server && !settings.buildsRepo) {
     notice.hidden = false;
-    notice.textContent = 'No build server is set yet, so Build is off. Add one in Settings, or flash a .hex, .bin or .uf2 file you already have.';
+    notice.textContent =
+      'The examples flash right away. To build your own code, turn on building with GitHub in Settings. It\'s free and takes a few minutes to set up.';
   }
   if (isAndroid() && !hasWebUsb()) notice.textContent += ' Update Chrome to get WebUSB.';
 }

@@ -2,6 +2,15 @@
 
 Newest first.
 
+## 2026-12-04: building without a server
+
+- Examples flash with no build server. On main, CI builds every example for every board (`server/prebuild.mjs`, 69 of them), and the Pages workflow, which now runs after CI passes, publishes them in `prebuilt/` with an index of code hashes. The app uses that file when the editor holds an unchanged example. The service worker keeps them once used, so they flash offline too.
+- Your own code builds on GitHub Actions in a private repo of yours (`web/js/github-build.js`, `docs/github-builds.md`). The app adds a workflow to the repo, dispatches it with the board and the code, polls for a result branch, reads it and deletes it. The workflow runs `node server.js --build <board>` in the build server's image, which CI now publishes to ghcr.io, with no network. Settings has a new field for the repo; the token needs Actions, Contents and Workflows.
+- Checked: 109 tests pass, including a model of the Actions API (dispatch, runs, branch deletes, missing permissions, a failed run, a time limit). In Chromium, the app used a prebuilt Pico example with no server, and built changed Uno code and a compile error through the GitHub path against that model. The pre-builder ran locally for the boards whose toolchains are here (17 of 69).
+- Not checked yet: a real build on GitHub's runners. That runs once CI has published the image.
+
+**Next:** a real build through GitHub Actions, then Mohammad sets up his builds repo.
+
 ## 2026-12-04: first real board, an Arduino Uno R3
 
 - Mohammad flashed a test sketch to his Uno R3 from Chrome on his Android phone, through PocketFlash's own WebUSB drivers, using Flash a file (no build server is running yet). The log: reset into the bootloader, chip signature 1E 95 0F (ATmega328P), 4042 bytes written in 32 pages, read back and matched.

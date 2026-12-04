@@ -20,6 +20,8 @@ Building the image takes several minutes, because it compiles the Pico project o
 
 `GET /health` returns `{ "ok": true, "boards": [...] }`.
 
+`node server.js --build <board> < code` builds once with no HTTP server and prints the same JSON. Builds on GitHub use this inside the image, which CI publishes as `ghcr.io/siammohammad10/pocketflash-server`.
+
 ## Settings
 
 | Variable | Default | |

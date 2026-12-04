@@ -3,8 +3,8 @@
 // and GitHub needs the internet.
 //
 // Every file is served from the cache straight away and refreshed in the background, so a new version
-// shows up the next time the app is opened. Anything that isn't one of these files, like requests to the build
-// server, GitHub or the demo video, is left alone.
+// shows up the next time the app is opened. Examples built ahead of time (prebuilt/) are kept once they've been
+// used, so they flash offline too. Anything else, like the build server, GitHub or the demo video, is left alone.
 
 const CACHE = 'pocketflash';
 
@@ -26,6 +26,7 @@ const FILES = [
   'js/editor.js',
   'js/examples.js',
   'js/github.js',
+  'js/github-build.js',
   'js/projects.js',
   'js/projects-ui.js',
   'js/flash/esp32.js',
@@ -42,6 +43,7 @@ const FILES = [
 ];
 
 const APP = new Set(FILES.map(f => new URL(f, self.registration.scope).pathname));
+const PREBUILT = new URL('prebuilt/', self.registration.scope).pathname;
 
 self.addEventListener('install', event => {
   event.waitUntil(
@@ -57,7 +59,7 @@ self.addEventListener('activate', event => event.waitUntil(self.clients.claim())
 self.addEventListener('fetch', event => {
   const request = event.request;
   const url = new URL(request.url);
-  if (request.method !== 'GET' || url.origin !== self.location.origin || !APP.has(url.pathname)) return;
+  if (request.method !== 'GET' || url.origin !== self.location.origin || !(APP.has(url.pathname) || url.pathname.startsWith(PREBUILT))) return;
 
   event.respondWith(
     caches.open(CACHE).then(async cache => {

@@ -6,6 +6,8 @@
 //     -> { ok: false, error, log }     when the code doesn't compile
 //   GET /health  -> { ok: true, boards: [...] }
 //
+//   node server.js --build <board> < code   builds once and prints the same JSON, with no server
+//
 // Environment:
 //   PORT              default 8080
 //   ALLOWED_ORIGINS   comma-separated origins allowed to call the server, or * (default)
@@ -411,6 +413,25 @@ export function createServer() {
   });
 }
 
+/**
+ * Builds one program without the HTTP server: `node server.js --build <board> < code` prints the same JSON
+ * the server would send back. The GitHub builds workflow runs this inside the Docker image.
+ */
+async function buildFromStdin(board) {
+  const chunks = [];
+  for await (const chunk of process.stdin) chunks.push(chunk);
+  const code = Buffer.concat(chunks).toString('utf8');
+  let result;
+  try {
+    [, result] = await handleBuild(JSON.stringify({ board, code }));
+  } catch (e) {
+    console.error(e);
+    result = { ok: false, error: 'The build ran into a problem. Try again.' };
+  }
+  process.stdout.write(JSON.stringify(result) + '\n');
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
-  createServer().listen(PORT, () => console.log(`PocketFlash build server on port ${PORT}`));
+  if (process.argv[2] === '--build') buildFromStdin(process.argv[3]);
+  else createServer().listen(PORT, () => console.log(`PocketFlash build server on port ${PORT}`));
 }

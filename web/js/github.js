@@ -54,8 +54,8 @@ export class GitHub {
     this.fetch = fetchImpl;
   }
 
-  async request(method, path, body) {
-    const headers = { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
+  async request(method, path, body, extraHeaders = {}) {
+    const headers = { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', ...extraHeaders };
     if (this.token) headers.Authorization = `Bearer ${this.token}`;
     if (body) headers['Content-Type'] = 'application/json';
     let res;

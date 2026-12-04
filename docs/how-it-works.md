@@ -40,6 +40,12 @@ iPhones and iPads can't run it. Every browser there uses Safari's engine, which 
 
 ## Builds
 
+There are three ways a program gets built, tried in this order:
+
+1. **Built ahead of time.** When the app is published, CI builds every example for every board (`server/prebuild.mjs`) and puts the files in `prebuilt/` next to the app, with an index of the code's hash. If the code in the editor is an unchanged example, the app flashes that file. It needs no server, and works offline once used.
+2. **A build server**, if one is set in Settings.
+3. **GitHub Actions**, if a builds repo is set. The app adds a workflow to that repo, starts it with the code, and reads the result from a branch the workflow pushes. The workflow compiles inside the build server's Docker image, which CI publishes to GitHub's container registry, by running `node server.js --build <board>`. See [Building on GitHub](github-builds.md).
+
 The server keeps one ready-made Pico project per board, so a build only recompiles your `main.c` and relinks, which takes well under a second. Arduino builds use arduino-cli with a warm cache. The server's API and settings are in [`server/README.md`](../server/README.md).
 
 ## Offline
@@ -68,7 +74,8 @@ web/                     the app, published to GitHub Pages as it is
   js/boards.js           the boards and their settings
   js/examples.js         starter programs for each kind of board
   js/editor.js           the code editor
-  js/build.js            talking to the build server
+  js/build.js            examples built ahead of time, and talking to the build server
+  js/github-build.js     building on GitHub Actions, and the workflow it adds to your repo
   js/projects.js         saved projects
   js/projects-ui.js      the Projects sheet and GitHub dialogs
   js/github.js           reading and writing files through GitHub's API
@@ -92,6 +99,7 @@ server/                  the build server and its Docker image
   pico-template/         the Pico project each build reuses
   ice40/                 pin files for the FPGA boards
   smoke-test.mjs         builds every example, run by CI
+  prebuild.mjs           builds every example ahead of time for the app, run by CI on main
 tests/                   unit tests
   models/                software models of the bootloaders and of GitHub's API
 scripts/serve.js         serves web/ on localhost for trying the app

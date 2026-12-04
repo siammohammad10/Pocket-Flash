@@ -1,5 +1,7 @@
 // A small stand-in for GitHub's REST API, used only by the tests. It keeps files in memory, checks the
 // token and the blob sha the way the contents API does, and answers through a fetch-shaped function.
+// For builds on GitHub it also takes workflow dispatches, lists runs and deletes branches; `onDispatch`
+// plays the part of the runner.
 import { createHash } from 'node:crypto';
 
 const blobSha = text => createHash('sha1').update(`blob ${Buffer.byteLength(text)}\0${text}`).digest('hex');
@@ -15,8 +17,8 @@ export class FakeGitHub {
     this.fetch = this.fetch.bind(this);
   }
 
-  addRepo(name, { isPrivate = false, defaultBranch = 'main', writable = true, files = {} } = {}) {
-    this.repos[name] = { isPrivate, defaultBranch, writable, branches: { [defaultBranch]: { ...files } }, commits: [] };
+  addRepo(name, { isPrivate = false, defaultBranch = 'main', writable = true, workflows = true, actions = true, files = {} } = {}) {
+    this.repos[name] = { isPrivate, defaultBranch, writable, workflows, actions, branches: { [defaultBranch]: { ...files } }, commits: [], runs: [], dispatches: [], notReadyFor: 0 };
   }
 
   file(name, path, branch) {
@@ -34,6 +36,9 @@ export class FakeGitHub {
 
     if (u.pathname === '/user') return signedIn ? reply(200, { login: this.loginName }) : reply(401, { message: 'Requires authentication' });
 
+    const actions = u.pathname.match(/^\/repos\/([^/]+)\/([^/]+)\/(actions\/workflows\/([^/]+)\/dispatches|actions\/runs|git\/refs\/heads\/(.+))$/);
+    if (actions) return this.actions(`${actions[1]}/${actions[2]}`, actions, method, body, signedIn);
+
     const m = u.pathname.match(/^\/repos\/([^/]+)\/([^/]+)(?:\/contents(?:\/(.*))?)?$/);
     if (!m) return reply(404, { message: 'Not Found' });
     const name = `${m[1]}/${m[2]}`;
@@ -46,6 +51,9 @@ export class FakeGitHub {
       const branch = u.searchParams.get('ref') || repo.defaultBranch;
       const files = repo.branches[branch];
       if (!files) return reply(404, { message: 'No commit found for the ref' });
+      if (files[path] !== undefined && headers.Accept === 'application/vnd.github.raw+json') {
+        return { ok: true, status: 200, json: async () => JSON.parse(files[path]) };
+      }
       if (files[path] !== undefined) {
         return reply(200, { type: 'file', path, name: path.split('/').pop(), sha: blobSha(files[path]), encoding: 'base64', content: Buffer.from(files[path]).toString('base64').replace(/(.{60})/g, '$1\n') });
       }
@@ -61,6 +69,7 @@ export class FakeGitHub {
     if (method === 'PUT') {
       if (!signedIn) return reply(401, { message: 'Requires authentication' });
       if (!repo.writable) return reply(403, { message: 'Resource not accessible by personal access token' });
+      if (path.startsWith('.github/workflows/') && !repo.workflows) return reply(403, { message: 'Resource not accessible by personal access token' });
       const req = JSON.parse(body);
       const files = repo.branches[req.branch || repo.defaultBranch];
       if (!files) return reply(422, { message: 'Branch not found' });
@@ -71,6 +80,37 @@ export class FakeGitHub {
       files[path] = text;
       repo.commits.push({ path, message: req.message });
       return reply(existing === undefined ? 201 : 200, { content: { path, sha: blobSha(text) } });
+    }
+    return reply(405, { message: 'Method not allowed' });
+  }
+
+  actions(name, m, method, body, signedIn) {
+    const repo = this.repos[name];
+    if (!repo || !signedIn) return reply(404, { message: 'Not Found' });
+    if (m[4] && method === 'POST') {
+      if (!repo.actions) return reply(403, { message: 'Resource not accessible by personal access token' });
+      const req = JSON.parse(body);
+      const files = repo.branches[req.ref];
+      if (!files || files[`.github/workflows/${m[4]}`] === undefined) return reply(404, { message: 'Not Found' });
+      if (repo.notReadyFor > 0) {
+        repo.notReadyFor--;
+        return reply(404, { message: 'Not Found' });
+      }
+      repo.dispatches.push(req);
+      const run = { id: repo.runs.length + 1, display_title: `PocketFlash build ${req.inputs.id}`, status: 'queued', conclusion: null, html_url: `https://github.com/${name}/actions/runs/${repo.runs.length + 1}` };
+      repo.runs.unshift(run);
+      this.onDispatch?.({ repo, run, inputs: req.inputs });
+      return { ok: true, status: 204, json: async () => { throw new SyntaxError('no body'); } };
+    }
+    if (m[3] === 'actions/runs' && method === 'GET') {
+      if (!repo.actions) return reply(403, { message: 'Resource not accessible by personal access token' });
+      return reply(200, { workflow_runs: repo.runs });
+    }
+    if (m[5] && method === 'DELETE') {
+      const branch = decodeURIComponent(m[5]);
+      if (!repo.branches[branch]) return reply(422, { message: 'Reference does not exist' });
+      delete repo.branches[branch];
+      return { ok: true, status: 204, json: async () => { throw new SyntaxError('no body'); } };
     }
     return reply(405, { message: 'Method not allowed' });
   }

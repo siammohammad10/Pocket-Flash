@@ -11,7 +11,7 @@
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
     <link rel="stylesheet" href="css/app.css?v=4" />
-    <script type="module" src="js/app.js?v=7"></script>
+    <script type="module" src="js/app.js?v=8"></script>
   </head>
   <body>
     <div class="app" data-tab="code">
@@ -224,19 +224,27 @@
       <form method="dialog">
         <h2 id="settings-title">Settings</h2>
         <label class="field block">
-          <span>Build server</span>
-          <input id="server-url" type="url" placeholder="https://your-build-server.example.com" autocomplete="off" />
-          <small>PocketFlash sends your code here to be compiled. Leave it empty to only flash files you already have.</small>
-        </label>
-        <label class="field block">
           <span>GitHub token</span>
           <input id="github-token" type="password" placeholder="github_pat_…" autocomplete="off" spellcheck="false" />
           <small>
-            Needed to push projects to GitHub; opening public repos works without it.
+            Needed to build on GitHub and to push projects; opening public repos works without it.
             <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Make a fine-grained token</a>
-            with access to only the repos you'll use and <strong>Contents: read and write</strong>. It's kept in this browser
-            and only sent to GitHub.
+            with access to only the repos you'll use. It's kept in this browser and only sent to GitHub.
           </small>
+        </label>
+        <label class="field block">
+          <span>Build with GitHub</span>
+          <input id="builds-repo" type="text" placeholder="your-name/pocketflash-builds" autocomplete="off" spellcheck="false" autocapitalize="off" />
+          <small>
+            A private repo of yours where GitHub compiles your code, free, in about a minute. The token needs
+            <strong>Actions</strong>, <strong>Contents</strong> and <strong>Workflows: read and write</strong> on it.
+            <a href="https://github.com/siammohammad10/Pocket-Flash/blob/main/docs/github-builds.md" target="_blank" rel="noopener">How to set it up</a>
+          </small>
+        </label>
+        <label class="field block">
+          <span>Build server</span>
+          <input id="server-url" type="url" placeholder="https://your-build-server.example.com" autocomplete="off" />
+          <small>Optional, instead of GitHub. If you run your own build server, PocketFlash sends your code there, which is faster.</small>
         </label>
         <label class="field block">
           <span>Connect serial boards with</span>

@@ -1,0 +1,46 @@
+# Compiles code for the PocketFlash app (https://github.com/siammohammad10/Pocket-Flash).
+# PocketFlash added this file to the repo and starts it for each build; you don't need to edit it.
+# It builds inside PocketFlash's build server image with no network, then pushes the result
+# to a branch, pocketflash-builds/<id>, which the app reads and deletes.
+name: PocketFlash build
+run-name: PocketFlash build ${{ inputs.id }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      id:
+        description: A build id the app picks
+        required: true
+      board:
+        description: The board, like uno
+        required: true
+      code:
+        description: The code, in base64
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Build
+        env:
+          ID: ${{ inputs.id }}
+          BOARD: ${{ inputs.board }}
+          CODE: ${{ inputs.code }}
+          IMAGE: ghcr.io/siammohammad10/pocketflash-server:latest
+          TOKEN: ${{ github.token }}
+        run: |
+          [[ "$ID" =~ ^[a-z0-9]{8,40}$ ]] || { echo "Bad build id"; exit 1; }
+          printf '%s' "$CODE" | base64 -d > code.txt
+          mkdir result
+          docker run --rm -i --network none "$IMAGE" node /opt/pocketflash-src/server.js --build "$BOARD" < code.txt > result/result.json \
+            || echo '{"ok":false,"error":"The build on GitHub ran into a problem. Try again."}' > result/result.json
+          cd result
+          git init -q -b result
+          git add result.json
+          git -c user.name=PocketFlash -c user.email=pocketflash@users.noreply.github.com commit -q -m "Result of PocketFlash build $ID"
+          git push -q --force "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY.git" "HEAD:refs/heads/pocketflash-builds/$ID"

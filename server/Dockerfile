@@ -3,6 +3,8 @@
 #   docker build -t pocketflash-server server/
 #   docker run -p 8080:8080 pocketflash-server
 FROM node:22-bookworm-slim
+LABEL org.opencontainers.image.source=https://github.com/siammohammad10/Pocket-Flash
+LABEL org.opencontainers.image.description="PocketFlash build server: compiles Arduino, ESP32, Pico, iCE40 and MSP430 code"
 
 ARG ARDUINO_CLI_VERSION=1.1.1
 ARG ARDUINO_AVR_VERSION=1.8.6

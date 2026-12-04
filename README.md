@@ -22,7 +22,7 @@ Write code for a microcontroller on your phone, plug the board in with a USB-C c
 | | |
 | --- | --- |
 | **Code** | An editor with examples for each board: blink, serial, PWM, analog input, an I²C scanner, and a Wi-Fi scan on the ESP32. Arduino sketches, C with the Pico SDK or msp430-gcc, or Verilog for the FPGAs. |
-| **Build** | Sends the code to a build server, which compiles it and sends back a `.hex`, `.bin` or `.uf2`. Compiler errors show with their line numbers. |
+| **Build** | Examples are built ahead of time, so they flash right away. Your own code is compiled for free by GitHub Actions in a private repo of yours, or by a build server if you run one. Compiler errors show with their line numbers. |
 | **Flash** | Resets the board into its bootloader, writes the program, and reads it back or checks its checksum. A Pico already running a PocketFlash program is restarted into BOOTSEL for you. |
 | **Flash a file** | Flash a `.hex`, `.bin` or `.uf2` you already have, with no build server needed. |
 | **Serial monitor** | Read what the board prints and send it text, at the usual baud rates. |
@@ -48,8 +48,8 @@ What each one needs the first time, like the Pico's BOOTSEL button or the MSP430
 You need Chrome on Android, or Chrome or Edge on a computer. iPhones and iPads can't run it: every browser there uses Safari's engine, which can't talk to USB devices from a web page.
 
 1. Open the app and pick your board at the top.
-2. Tap the settings button and enter your build server's address (see [Run a build server](server/README.md)). Skip this if you only want to flash files you already have.
-3. Write code or pick an example, then tap **Build and flash**.
+2. Pick an example and tap **Build and flash**. Examples need no setup.
+3. To build your own code, set up [building on GitHub](docs/github-builds.md) once: a private repo and a token, about five minutes. Then write code and tap **Build and flash**; GitHub compiles it in about a minute.
 4. Plug the board in when asked. On a phone you need a USB-C OTG adapter or cable. Check [Board setup](docs/boards.md) the first time.
 5. Tap **Choose board** and pick it from the list. After the first time, PocketFlash remembers it.
 6. Tap the folder button above the code to save it as a project, or push it to GitHub.
@@ -57,6 +57,7 @@ You need Chrome on Android, or Chrome or Edge on a computer. iPhones and iPads c
 
 ## Guides
 
+- [Building on GitHub](docs/github-builds.md): compiling your own code for free, with no server
 - [Board setup](docs/boards.md): what each board needs the first time you flash it
 - [Projects and GitHub](docs/github.md): saving projects, and making a token to push
 - [FPGA boards](docs/fpga.md): pin names, drivers on a computer, and building in the browser
@@ -66,7 +67,7 @@ You need Chrome on Android, or Chrome or Edge on a computer. iPhones and iPads c
 
 ## Running it yourself
 
-The build server needs Docker:
+You don't need a build server: examples come built, and GitHub can compile the rest. A build server is faster, though, a few seconds per build instead of a minute. It needs Docker:
 
 ```sh
 docker build -t pocketflash-server server/
@@ -129,6 +130,10 @@ Every file is described in [How it works](docs/how-it-works.md#files).
 - [x] MSP430 flashing through the serial bootloader (BSL), for the MSP430FR6989 LaunchPad
 - [x] Look into programming through the LaunchPad's eZ-FET (possible, but a big port; see [MSP430](docs/msp430.md#could-it-flash-through-the-launchpads-own-usb))
 - [x] Install as an app (PWA) and cache what's possible for offline use
+
+**Since then**
+- [x] Flash examples with no build server: CI builds every example ahead of time
+- [x] Build your own code with no server, on GitHub Actions in a private repo
 
 ## Risks I already know about
 

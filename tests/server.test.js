@@ -42,3 +42,15 @@ test('trims erased padding from a merged image', () => {
   assert.equal(trimErased(padded).length, 8);
   assert.equal(trimErased(Buffer.from([1, 2, 3, 4])).length, 4);
 });
+
+test('builds once from the command line, for builds on GitHub', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const script = new URL('../server/server.js', import.meta.url).pathname;
+  const unknown = spawnSync(process.execPath, [script, '--build', 'zx81'], { input: 'void setup() {}' });
+  assert.deepEqual(JSON.parse(unknown.stdout), {
+    ok: false,
+    error: `Unknown board "zx81". Known boards: ${Object.keys(TARGETS).join(', ')}.`,
+  });
+  const empty = spawnSync(process.execPath, [script, '--build', 'uno'], { input: '  ' });
+  assert.equal(JSON.parse(empty.stdout).error, 'There is no code to build.');
+});
