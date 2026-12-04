@@ -2,6 +2,13 @@
 
 Newest first.
 
+## 2026-12-04: first real board, an Arduino Uno R3
+
+- Mohammad flashed a test sketch to his Uno R3 from Chrome on his Android phone, through PocketFlash's own WebUSB drivers, using Flash a file (no build server is running yet). The log: reset into the bootloader, chip signature 1E 95 0F (ATmega328P), 4042 bytes written in 32 pages, read back and matched.
+- The test sketch blinks 3 times then pauses, prints a count every second at 9600 baud, and echoes what's sent to it. It was built with avr-gcc 7.3 and ArduinoCore-avr 1.8.6, and run in simavr before flashing. Whether the LED pattern and the Monitor work on the board hasn't been reported yet.
+
+**Next:** the Monitor on the Uno, then the other boards. Building needs a build server running somewhere the phone can reach over https.
+
 ## 2026-12-04: demo video and a tidier repo
 
 - Added the 85-second demo video (`docs/media/pocketflash-demo.mp4`, 9 MB) and a poster for the README. The Pages workflow publishes it at `/demo.mp4` next to the app, and the README's poster and "Watch the demo" badge link there.

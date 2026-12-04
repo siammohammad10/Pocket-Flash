@@ -15,7 +15,7 @@ Write code for a microcontroller on your phone, plug the board in with a USB-C c
 
 <a href="https://siammohammad10.github.io/Pocket-Flash/demo.mp4"><img src="docs/media/demo-poster.jpg" alt="The PocketFlash demo video: the app in a browser window with a play button" width="100%"></a>
 
-> **Status:** Building works for every board below, and the flashers and USB drivers pass tests against software models of the bootloaders. It has **not been tried on real boards yet**; that's the next step.
+> **Status:** Building works for every board below, and the flashers and USB drivers pass tests against software models of the bootloaders. On real hardware, flashing has worked on an **Arduino Uno R3 from an Android phone**, checked by reading the program back. The other boards **haven't been tried on real hardware yet**.
 
 ## What it does
 
