@@ -11,7 +11,7 @@
 // the RTC watchdog off and the super watchdog to auto-feed first.
 import { inflateSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
-import { ByteQueue } from '../web/js/bytes.js';
+import { ByteQueue } from '../../web/js/bytes.js';
 
 const CHIPS = {
   ESP32: { magic: 0x00f01d83, beginWords: 4 },

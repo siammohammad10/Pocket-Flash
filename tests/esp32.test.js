@@ -4,7 +4,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { flashEsp32, slipEncode, checksum } from '../web/js/flash/esp32.js';
 import { md5 } from '../web/js/flash/md5.js';
 import { BOARDS } from '../web/js/boards.js';
-import { FakeEsp32 } from './fake-esp32.js';
+import { FakeEsp32 } from './models/fake-esp32.js';
 
 const esp32 = BOARDS.find(b => b.id === 'esp32');
 const esp32s3 = BOARDS.find(b => b.id === 'esp32s3');

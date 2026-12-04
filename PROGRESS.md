@@ -2,6 +2,15 @@
 
 Newest first.
 
+## 2026-12-04: demo video and a tidier repo
+
+- Added the 85-second demo video (`docs/media/pocketflash-demo.mp4`, 9 MB) and a poster for the README. The Pages workflow publishes it at `/demo.mp4` next to the app, and the README's poster and "Watch the demo" badge link there.
+- The service worker now only handles the app's own files, so the video and anything else on the site isn't cached with the app. Checked in Chromium: the app still opens offline, and other files are left alone.
+- The README is shorter. Board setup, GitHub, FPGA, MSP430 and how-it-works details moved to `docs/`. The how-it-works diagram now includes the FPGA and MSP430 toolchains, and the file list covers every file.
+- Bootloader models moved to `tests/models/`; the local web server moved from `server/dev-static.js` to `scripts/serve.js` (still `npm run serve`). Tests: 92 pass.
+
+**Next:** real board tests (Mohammad).
+
 ## 2026-12-03: eZ-FET write-up
 
 - CI built all four MSP430FR6989 examples with TI's msp430-gcc, and a compile error came back as `main.c:2`.

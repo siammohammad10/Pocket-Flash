@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { GitHub, parseGitHubLocation, toBase64, fromBase64 } from '../web/js/github.js';
-import { FakeGitHub } from './fake-github.js';
+import { FakeGitHub } from './models/fake-github.js';
 
 const sketch = 'void setup() {}\nvoid loop() {}\n';
 

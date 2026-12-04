@@ -1,5 +1,5 @@
 // Builds UF2 files for the tests, the same way the Pico SDK lays them out.
-import { UF2 } from '../web/js/flash/uf2.js';
+import { UF2 } from '../../web/js/flash/uf2.js';
 
 export function makeUf2(image, { address = 0x10000000, family = 0xe48bff56, payload = 256, extraBlocks = [] } = {}) {
   const items = [];

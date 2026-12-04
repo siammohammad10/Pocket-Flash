@@ -1,12 +1,12 @@
 name: Publish the app
 
-# Publishes web/ to GitHub Pages. Turn Pages on first: Settings → Pages → Source: GitHub Actions.
+# Publishes web/ to GitHub Pages, with the demo video at /demo.mp4. Turn Pages on first: Settings → Pages → Source: GitHub Actions.
 # Until then this workflow skips itself instead of failing.
 
 on:
   push:
     branches: [main]
-    paths: ['web/**', '.github/workflows/pages.yml']
+    paths: ['web/**', 'docs/media/pocketflash-demo.mp4', '.github/workflows/pages.yml']
   workflow_dispatch:
 
 permissions:
@@ -45,8 +45,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      - name: Put the app and the demo video together
+        run: |
+          cp -r web _site
+          cp docs/media/pocketflash-demo.mp4 _site/demo.mp4
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: web
+          path: _site
       - id: deployment
         uses: actions/deploy-pages@v4

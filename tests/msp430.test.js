@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { crc16, packet, flashMsp430, checkSegments } from '../web/js/flash/msp430bsl.js';
 import { BOARDS } from '../web/js/boards.js';
-import { FakeMsp430 } from './fake-msp430.js';
+import { FakeMsp430 } from './models/fake-msp430.js';
 
 const fr6989 = BOARDS.find(b => b.id === 'msp430fr6989');
 const fast = { eraseWaitMs: 400 };

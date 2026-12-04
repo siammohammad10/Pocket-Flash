@@ -1,4 +1,4 @@
-// Serves the web app from web/ for testing on your computer: npm run serve, then open http://localhost:5173
+// Serves the app in web/ for trying it on your computer: npm run serve, then open http://localhost:5173
 // (WebUSB and Web Serial need https or localhost, so opening index.html as a file won't work.)
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';

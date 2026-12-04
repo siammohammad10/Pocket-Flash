@@ -1,5 +1,5 @@
 // A software stand-in for the Arduino Mega 2560's STK500v2 ("wiring") bootloader, used only by the tests.
-import { ByteQueue } from '../web/js/bytes.js';
+import { ByteQueue } from '../../web/js/bytes.js';
 
 export class FakeWiring {
   constructor({ signature = [0x1e, 0x98, 0x01], flashSize = 256 * 1024, badChecksumOnce = false } = {}) {

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { flashStk500v2, frame } from '../web/js/flash/stk500v2.js';
 import { BOARDS } from '../web/js/boards.js';
-import { FakeWiring } from './fake-wiring.js';
+import { FakeWiring } from './models/fake-wiring.js';
 
 const mega = BOARDS.find(b => b.id === 'mega');
 const program = size => Uint8Array.from({ length: size }, (_, i) => (i * 31 + 7) & 0xff);

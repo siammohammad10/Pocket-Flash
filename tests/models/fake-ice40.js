@@ -2,7 +2,7 @@
 // MPSSE engine on port A, wired the way the iCEBreaker and UPduino wire it to the SPI flash and the FPGA.
 // The flash follows the common 25-series command set; the FPGA configures from flash when CRESET goes high,
 // if the flash holds something that looks like a bitstream.
-import { ByteQueue } from '../web/js/bytes.js';
+import { ByteQueue } from '../../web/js/bytes.js';
 
 const CS = 0x10;
 const CDONE = 0x40;

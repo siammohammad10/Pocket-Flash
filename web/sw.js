@@ -3,7 +3,8 @@
 // and GitHub needs the internet.
 //
 // Every file is served from the cache straight away and refreshed in the background, so a new version
-// shows up the next time the app is opened. Requests to other sites (the build server, GitHub) are left alone.
+// shows up the next time the app is opened. Anything that isn't one of these files, like requests to the build
+// server, GitHub or the demo video, is left alone.
 
 const CACHE = 'pocketflash';
 
@@ -40,6 +41,8 @@ const FILES = [
   'js/usb/drivers.js',
 ];
 
+const APP = new Set(FILES.map(f => new URL(f, self.registration.scope).pathname));
+
 self.addEventListener('install', event => {
   event.waitUntil(
     caches
@@ -54,7 +57,7 @@ self.addEventListener('activate', event => event.waitUntil(self.clients.claim())
 self.addEventListener('fetch', event => {
   const request = event.request;
   const url = new URL(request.url);
-  if (request.method !== 'GET' || url.origin !== self.location.origin) return;
+  if (request.method !== 'GET' || url.origin !== self.location.origin || !APP.has(url.pathname)) return;
 
   event.respondWith(
     caches.open(CACHE).then(async cache => {

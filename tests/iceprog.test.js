@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { flashIce40, isIce40Bitstream } from '../web/js/flash/iceprog.js';
 import { BOARDS } from '../web/js/boards.js';
-import { FakeIce40Board } from './fake-ice40.js';
+import { FakeIce40Board } from './models/fake-ice40.js';
 
 const icebreaker = BOARDS.find(b => b.id === 'icebreaker');
 

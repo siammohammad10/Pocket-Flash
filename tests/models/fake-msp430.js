@@ -2,8 +2,8 @@
 // with DTR to RST and RTS to TEST, used only by the tests. It follows SLAU550: the RST/TEST entry
 // sequence, packets with CRC-16-CCITT, ACK bytes, the password, and what a wrong password does on FRAM
 // parts (mass erase, no reply, busy for a moment).
-import { ByteQueue } from '../web/js/bytes.js';
-import { crc16 } from '../web/js/flash/msp430bsl.js';
+import { ByteQueue } from '../../web/js/bytes.js';
+import { crc16 } from '../../web/js/flash/msp430bsl.js';
 
 export class FakeMsp430 {
   constructor({ parity = 'even', memory = [[0x1800, 0x1a00], [0x4400, 0x24000]], answers = true } = {}) {

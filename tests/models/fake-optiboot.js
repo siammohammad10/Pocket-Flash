@@ -1,7 +1,7 @@
 // A software stand-in for an Arduino's Optiboot bootloader, used only by the tests.
 // It answers STK500v1 commands the way the real bootloader does and keeps a copy of flash.
 
-import { ByteQueue } from '../web/js/bytes.js';
+import { ByteQueue } from '../../web/js/bytes.js';
 
 export class FakeOptiboot {
   constructor({ signature = [0x1e, 0x95, 0x0f], flashSize = 32768, pageSize = 128, dropFirstSyncs = 0, corruptAt = -1 } = {}) {

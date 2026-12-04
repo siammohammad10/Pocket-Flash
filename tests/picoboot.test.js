@@ -2,8 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Picoboot, flashUf2, chipOf } from '../web/js/flash/picoboot.js';
 import { FAMILY } from '../web/js/flash/uf2.js';
-import { FakeBootrom } from './fake-bootrom.js';
-import { makeUf2 } from './uf2-builder.js';
+import { FakeBootrom } from './models/fake-bootrom.js';
+import { makeUf2 } from './models/uf2-builder.js';
 
 const image = Uint8Array.from({ length: 10000 }, (_, i) => (i * 13) & 0xff);
 

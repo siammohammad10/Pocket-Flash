@@ -5,7 +5,7 @@
   "description": "Write, build and flash code to microcontroller and FPGA boards from a phone or laptop over USB.",
   "scripts": {
     "test": "node --test tests/*.test.js",
-    "serve": "node server/dev-static.js"
+    "serve": "node scripts/serve.js"
   },
   "license": "MIT"
 }

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseUf2, toPages, sectorRanges, FAMILY, Uf2Error } from '../web/js/flash/uf2.js';
-import { makeUf2 } from './uf2-builder.js';
+import { makeUf2 } from './models/uf2-builder.js';
 
 const image = Uint8Array.from({ length: 1000 }, (_, i) => i & 0xff);
 

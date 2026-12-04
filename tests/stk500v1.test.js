@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { flashStk500v1, FlashError } from '../web/js/flash/stk500v1.js';
 import { BOARDS } from '../web/js/boards.js';
-import { FakeOptiboot } from './fake-optiboot.js';
+import { FakeOptiboot } from './models/fake-optiboot.js';
 
 const uno = BOARDS.find(b => b.id === 'uno');
 
