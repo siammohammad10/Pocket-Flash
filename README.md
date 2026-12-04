@@ -1,10 +1,19 @@
 # PocketFlash
 
+<p>
+  <a href="https://siammohammad10.github.io/Pocket-Flash/"><img alt="Open the app" src="https://img.shields.io/badge/Open_the_app-b5602a?style=for-the-badge"></a>
+  <a href="#using-it"><img alt="How to use it" src="https://img.shields.io/badge/How_to_use_it-2b2f36?style=for-the-badge"></a>
+  <a href="#running-a-build-server"><img alt="Run a build server" src="https://img.shields.io/badge/Run_a_build_server-2b2f36?style=for-the-badge"></a>
+  <a href="#fpga-boards"><img alt="FPGA pins and drivers" src="https://img.shields.io/badge/FPGA_pins_and_drivers-2b2f36?style=for-the-badge"></a>
+  <a href="#msp430"><img alt="MSP430 wiring" src="https://img.shields.io/badge/MSP430_wiring-2b2f36?style=for-the-badge"></a>
+  <a href="PROGRESS.md"><img alt="Progress log" src="https://img.shields.io/badge/Progress_log-2b2f36?style=for-the-badge"></a>
+</p>
+
 [![CI](https://github.com/siammohammad10/Pocket-Flash/actions/workflows/ci.yml/badge.svg)](https://github.com/siammohammad10/Pocket-Flash/actions/workflows/ci.yml)
 
 Write code for a microcontroller on your phone, plug the board in with a USB-C cable, and flash it. PocketFlash is a web app that talks to boards over USB straight from the browser, so it works in Chrome on Android and on a laptop, with nothing to install.
 
-> **Status:** Phases 1 to 3 are written, and the MSP430 part of Phase 4. Building works for Arduino Uno, Nano, Mega, ESP32, ESP32-S3, ESP32-C3, Raspberry Pi Pico boards and the iCEBreaker and UPduino FPGA boards, and the flashers and USB drivers pass tests against software models of the bootloaders. It has **not been tried on real boards yet**; that's the next step.
+> **Status:** All four phases are written. Building works for Arduino Uno, Nano, Mega, ESP32, ESP32-S3, ESP32-C3, Raspberry Pi Pico, the iCEBreaker and UPduino FPGA boards and the MSP430FR6989 LaunchPad, and the flashers and USB drivers pass tests against software models of the bootloaders. It has **not been tried on real boards yet**; that's the next step.
 
 ## What works so far
 
@@ -14,7 +23,7 @@ Write code for a microcontroller on your phone, plug the board in with a USB-C c
 | **Code** | An editor with examples for each board: blink, serial, PWM, analog input, an I²C scanner, and a Wi-Fi scan on the ESP32. Arduino sketches, C with the Pico SDK or msp430-gcc, or Verilog for the FPGAs. |
 | **Projects** | Name and save your code with its board, keep as many projects as you like, and switch between them. They autosave in the browser. |
 | **GitHub** | Open a sketch from any GitHub link, push a project to a repo, and pull changes made elsewhere. Arduino projects are saved as `folder/folder.ino`, so the Arduino IDE opens them too. |
-| **Build** | Sends the code to a build server, which compiles it with arduino-cli or the Pico SDK and sends back a `.hex`, `.bin` or `.uf2`. Compiler errors show with their line numbers. |
+| **Build** | Sends the code to a build server, which compiles it with arduino-cli, the Pico SDK, msp430-gcc, or Yosys and nextpnr for the FPGAs, and sends back a `.hex`, `.bin` or `.uf2`. Compiler errors show with their line numbers. |
 | **Flash** | Arduino: resets the board into its bootloader and writes the program page by page, then reads it back to check it. ESP32: resets into the ROM bootloader, sends the image compressed, and checks it with MD5. Pico: writes straight through the chip's USB boot interface, checks it, and restarts the board. A Pico already running a PocketFlash program is restarted into BOOTSEL for you. |
 | **FPGA** | Builds Verilog with Yosys, nextpnr and icepack, and shows how much of the chip the design uses and how fast it can run. Flashes the bitstream into the board's SPI flash and checks that the FPGA configured. |
 | **Flash a file** | Flash a `.hex`, `.bin` (ESP32 merged image or iCE40 bitstream) or `.uf2` you already have, with no build server needed. |
