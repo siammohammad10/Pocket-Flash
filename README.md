@@ -97,6 +97,17 @@ P2.0 and P2.1 are the BSL pins in the MSP430FR6989's datasheet; find them by the
 
 PocketFlash won't write the JTAG and BSL signatures at 0xFF80–0xFF8F, since wrong values there can lock the chip for good.
 
+### Could it flash through the LaunchPad's own USB?
+
+That would skip the adapter and the wiring, so I looked into it. Findings:
+
+- The eZ-FET shows up as USB serial ports (`/dev/ttyACM*` on Linux): one carries the debug protocol, the other is the backchannel UART. So the browser could reach it, through WebUSB or Web Serial.
+- What it says on that port is TI's MSP Debug Stack protocol. TI publishes the source, along with the eZ-FET's firmware, as [MSPDS-OPEN-SOURCE](https://www.ti.com/tool/MSPDS), under its TI-TSPA license; the last release was 3.15.1.1 in June 2020. On a computer, mspdebug's `tilib` driver flashes LaunchPads by loading that library, and mspdebug also has a smaller `ezfet` driver of its own.
+- Flashing that way means programming the chip over Spy-Bi-Wire through the debug stack, which runs small helper programs on the target. Doing it in the browser would mean porting a large part of the debug stack to JavaScript, and testing it against real hardware at every step, since there's no simple model to test against.
+- TI's stand-alone MSP-FET can start a target's bootloader when the host picks the baud rate 9601. TI documents that only for the MSP-FET, not the LaunchPads' eZ-FET.
+
+So the adapter route stays. Porting the debug stack is possible but would be a project of its own, worth it only if the adapter turns out to be a real problem.
+
 ## How it works
 
 ```
@@ -211,7 +222,7 @@ tests/                   unit tests, with models of the bootloaders
 
 **Phase 4: MSP430 and offline**
 - [x] MSP430 flashing through the serial bootloader (BSL), for the MSP430FR6989 LaunchPad
-- [ ] Look into programming through the LaunchPad's eZ-FET
+- [x] Look into programming through the LaunchPad's eZ-FET (possible, but a big port; see [MSP430](#msp430))
 - [x] Install as an app (PWA) and cache what's possible for offline use
 
 ### Building FPGA designs in the browser

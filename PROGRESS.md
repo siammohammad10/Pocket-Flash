@@ -2,6 +2,14 @@
 
 Newest first.
 
+## 2026-12-03: eZ-FET write-up
+
+- CI built all four MSP430FR6989 examples with TI's msp430-gcc, and a compile error came back as `main.c:2`.
+- Looked into flashing through the LaunchPad's eZ-FET instead of an adapter; findings are in the README under MSP430. Short version: the eZ-FET is reachable from the browser, but it speaks TI's debug stack protocol, and supporting it means porting a large part of MSPDS. Not worth it unless the adapter proves a problem.
+- mspdebug's man page wires its flash BSL driver the same way PocketFlash does (DTR to RST, RTS to TEST).
+
+**Next:** Phase 4 is done. Real board tests (Mohammad); after that, whatever he picks: STM32 (he uses them), saving the Monitor log, or more examples.
+
 ## 2026-12-03: MSP430FR6989 through the bootloader
 
 - Board: MSP430FR6989 LaunchPad (the one Mohammad has). Code is C with TI's msp430-gcc 9.3.1.11 and support files 1.212, installed in the server image from TI's download site; four examples (blink, buttons, a timer interrupt, printing over the LaunchPad's USB serial port).
