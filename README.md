@@ -49,7 +49,7 @@ You need Chrome on Android, or Chrome or Edge on a computer. iPhones and iPads c
 
 1. Open the app and pick your board at the top.
 2. Pick an example and tap **Build and flash**. Examples need no setup.
-3. To build your own code, set up building on GitHub once (below). Then write code and tap **Build and flash**; GitHub compiles it in a minute or two.
+3. To build your own code, set up building on GitHub once (below). Then write code and tap **Build and flash**; GitHub compiles it in one to three minutes.
 4. Plug the board in when asked. On a phone you need a USB-C OTG adapter or cable. Check [Board setup](docs/boards.md) the first time.
 5. Tap **Choose board** and pick it from the list. After the first time, PocketFlash remembers it.
 6. Tap the folder button above the code to save it as a project, or push it to GitHub.
@@ -62,7 +62,7 @@ Examples come ready to flash. For your own code, GitHub compiles it in a private
 1. **Make a private repo:** at [github.com/new](https://github.com/new), name it `pocketflash-builds`, choose **Private**, turn on **Add README**, and click **Create repository**.
 2. **Make a token:** at [github.com/settings/personal-access-tokens/new](https://github.com/settings/personal-access-tokens/new), choose **Only select repositories** and pick that repo, then set **Actions**, **Contents** and **Workflows** to **Read and write**. Click **Generate token** and copy it.
 3. **Tell PocketFlash:** in the app, tap the settings button (two sliders, top right). Paste the token into **GitHub token**, type `your-name/pocketflash-builds` under **Build with GitHub**, and tap **Save**.
-4. **Try it:** change something in an example and tap **Build**. After a minute or two, the Output tab ends with **Built**.
+4. **Try it:** change something in an example and tap **Build**. After one to three minutes, the Output tab ends with **Built**.
 
 Your settings stay in your browser, and the token only reaches that one repo. The full guide, with what to do if something goes wrong, is in [Building on GitHub](docs/github-builds.md).
 

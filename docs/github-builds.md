@@ -1,6 +1,6 @@
 # Building on GitHub
 
-PocketFlash needs something to compile your code. Instead of running a build server, you can let GitHub do it: PocketFlash keeps a small workflow in a private repo of yours, starts it with your code, and flashes what comes back. It's free and needs no card. Each build takes a minute or two (88 and 139 seconds in the first tests), because GitHub starts a fresh machine and downloads the build tools every time.
+PocketFlash needs something to compile your code. Instead of running a build server, you can let GitHub do it: PocketFlash keeps a small workflow in a private repo of yours, starts it with your code, and flashes what comes back. It's free and needs no card. Each build takes one to three minutes (88, 139 and 174 seconds so far), because GitHub starts a fresh machine and downloads the build tools every time.
 
 The examples in the app don't need any of this. They're built ahead of time, so an unchanged example flashes right away.
 
@@ -50,7 +50,7 @@ Settings stay in that browser only. To build from another phone or computer, do 
 
 1. Pick an example and change something small, like `delay(500)` to `delay(200)`. An unchanged example is already built, so it wouldn't go to GitHub.
 2. Tap **Build**. No board needed.
-3. Open the **Output** tab and wait a minute or two. You should see *"Added the build workflow"* (first time only), *"Waiting for GitHub to start a machine"*, *"Building on GitHub"*, and then a line starting with **Built**.
+3. Open the **Output** tab and wait one to three minutes. You should see *"Added the build workflow"* (first time only), *"Waiting for GitHub to start a machine"*, *"Building on GitHub"*, and then a line starting with **Built**.
 
 You can watch builds in the repo's **Actions** tab on GitHub. From now on, **Build and flash** builds your code on GitHub and flashes it in one go.
 
@@ -63,9 +63,9 @@ You can watch builds in the repo's **Actions** tab on GitHub. From now on, **Bui
 
 ## Limits
 
-- **Free minutes.** GitHub Free includes $12 of Actions use a month for private repos, about 2,000 minutes on the standard Linux machines. A build uses a minute or two of that. If you have no payment method on GitHub, builds just stop when it runs out and start again next month; you're never charged.
+- **Free minutes.** GitHub Free includes $12 of Actions use a month for private repos, about 2,000 minutes on the standard Linux machines. A build uses one to three minutes of that. If you have no payment method on GitHub, builds just stop when it runs out and start again next month; you're never charged.
 - **Code size.** GitHub takes at most 64 KB of inputs, so code over 45 KB needs a build server.
-- **Speed.** A minute or two per build. A build server answers in a few seconds, if you'd rather run one (see [`server/README.md`](../server/README.md)). If both are set, PocketFlash uses the build server.
+- **Speed.** One to three minutes per build. A build server answers in a few seconds, if you'd rather run one (see [`server/README.md`](../server/README.md)). If both are set, PocketFlash uses the build server.
 
 ## Privacy
 
