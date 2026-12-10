@@ -1,0 +1,13 @@
+# fetched or built by the run.sh scripts
+avr/ArduinoCore-avr/
+avr/avr-sim
+esp32/qemu/
+pico/node_modules/
+pico/package-lock.json
+pico/bootrom.mjs
+*.log
+*.bin
+*.hex
+*.uf2
+*.json
+!pico/package.json

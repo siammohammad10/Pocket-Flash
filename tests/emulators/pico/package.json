@@ -1,0 +1,9 @@
+{
+  "name": "pocketflash-pico-emulator",
+  "private": true,
+  "type": "module",
+  "description": "Runs PocketFlash's PICOBOOT code against the real RP2040 boot ROM in rp2040js",
+  "dependencies": {
+    "rp2040js": "1.4.3"
+  }
+}

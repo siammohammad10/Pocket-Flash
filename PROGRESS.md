@@ -2,6 +2,22 @@
 
 Newest first.
 
+## 2026-12-10: testing against real bootloader code in emulators
+
+With no boards at hand, I ran each board's real bootloader code in an emulator and flashed it with PocketFlash's own code (`tests/emulators/`):
+
+- **Uno, old Nano, Mega 2560** (simavr, with Optiboot, ATmegaBOOT and STK500v2 from ArduinoCore-avr 1.8.6): flash, read back, then the test sketch prints, counts, echoes and blinks pin 13 on time. The Mega also took a 200 KB program across the 64 KB and 128 KB boundaries.
+- **ESP32, ESP32-C3, ESP32-S3** (Espressif's QEMU, with the chips' ROMs): flash, MD5 check, and the emulated flash chip holds exactly the image. The ESP32 and C3 boot and run the sketch; the S3 boots, but its sketch prints over USB, which QEMU doesn't have. QEMU can't change baud rate in the ROM (esptool fails there too), so the switch to 460800 wasn't tested.
+- **Pico** (rp2040js with the RP2040 B1 boot ROM, plus a flash chip, double-buffered USB endpoints and the watchdog reboot I added): enumerates in BOOTSEL, PocketFlash erases 9 sectors, writes 129 pages, reads them back and reboots; the program comes up as USB serial and prints. Then restarting it into BOOTSEL works.
+
+Two bugs found and fixed:
+- After a reset, syncs sent while Optiboot was still starting were all answered at once and put the next reply out of step. PocketFlash now drops those answers and syncs again, as avrdude does.
+- Restarting a running Pico into BOOTSEL never worked: the request went out as a vendor request, which TinyUSB sends to an app-wide callback that the Pico SDK uses only for the Microsoft OS descriptor, so the Pico stalled it. It's a class request now, as picotool sends it, and a stall is reported as a refusal.
+
+Not covered by emulators: the USB-serial chips, the browser, real reset timing, the Pico 2, the MSP430 and the FPGA boards.
+
+**Next:** real boards when Mohammad has them.
+
 ## 2026-12-04: building without a server
 
 - Examples flash with no build server. On main, CI builds every example for every board (`server/prebuild.mjs`, 69 of them), and the Pages workflow, which now runs after CI passes, publishes them in `prebuilt/` with an index of code hashes. The app uses that file when the editor holds an unchanged example. The service worker keeps them once used, so they flash offline too.

@@ -62,7 +62,9 @@ The flashers are tested against software models of the Arduino Optiboot and Mega
 
 On GitHub, CI builds the server's Docker image, compiles Blink for every board and every example the app offers, and sends a deliberate compile error to check the error comes back with its line number.
 
-None of this replaces trying it on real boards, which hasn't happened yet.
+A step closer to real hardware, [`tests/emulators/`](../tests/emulators/README.md) runs the boards' real bootloader code in emulators: Optiboot, ATmegaBOOT and the Mega's bootloader in simavr, the ESP32, C3 and S3 ROMs in Espressif's QEMU, and the RP2040 boot ROM in rp2040js. PocketFlash flashes a program through each, then the program is booted and talked to.
+
+None of this replaces real boards. The emulators don't model the USB-serial chips, the browser or real reset timing. So far one real board has been tried: an Uno R3, from an Android phone.
 
 ## Files
 
