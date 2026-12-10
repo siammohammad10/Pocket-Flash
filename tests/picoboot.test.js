@@ -70,11 +70,14 @@ test('asks a running Pico to restart in BOOTSEL through its reset interface', as
     async claimInterface() {},
     async controlTransferOut(setup) {
       sent.push(setup);
-      throw new Error('device disconnected'); // the board usually reboots before answering
+      // like the Pico SDK under TinyUSB: vendor requests go to an app-wide callback that stalls this one;
+      // class requests reach the reset interface, which reboots before answering
+      if (setup.requestType === 'vendor') return { status: 'stall' };
+      throw new Error('device disconnected');
     },
     async close() {},
   };
   assert.equal(await requestBootsel(running), true);
-  assert.deepEqual(sent, [{ requestType: 'vendor', recipient: 'interface', request: 0x01, value: 0, index: 2 }]);
+  assert.deepEqual(sent, [{ requestType: 'class', recipient: 'interface', request: 0x01, value: 0, index: 2 }]);
   assert.equal(await requestBootsel({ vendorId: 0x2e8a, productId: 0x0003 }), false, 'a board already in BOOTSEL is left alone');
 });
