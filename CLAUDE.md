@@ -1,6 +1,6 @@
 # Working on PocketFlash
 
-Read this, then `PROGRESS.md`, then the roadmap in `README.md`. Continue from the first unchecked item.
+Read this, then `PROGRESS.md`, then `ROADMAP.md`. Continue from the first unchecked item.
 
 ## Each session
 

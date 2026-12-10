@@ -2,6 +2,10 @@
 
 What each board needs the first time you flash it. For the steps that are the same on every board, see [Using it](../README.md#using-it).
 
+## What's been tested
+
+Building works for every board below, and the flashers and USB drivers pass tests against software models of the bootloaders. On real hardware, flashing has worked on an **Arduino Uno R3 from an Android phone**, checked by reading the program back. The Uno, Nano, Mega, ESP32, ESP32-C3, ESP32-S3 and Pico also flash and run through their **real bootloader code in emulators** ([tests/emulators](../tests/emulators/README.md)), which found two bugs. The other boards **haven't been tried on real hardware yet**.
+
 | Board | Code | How PocketFlash flashes it |
 | --- | --- | --- |
 | Arduino Uno, Nano, Nano (old bootloader) | Arduino sketch | The Optiboot bootloader (STK500v1), over the board's USB serial chip |

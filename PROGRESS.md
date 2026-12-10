@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-10: shorter README
+
+- Done: at Mohammad's request, the status note and the roadmap are out of the README. The roadmap is now in `ROADMAP.md`, and what's been tested is in the board guide (`docs/boards.md`).
+- Next: test real boards, starting with a Pico.
+
 ## 2026-12-10: new walkthrough video
 
 - Done: the demo video is now a 1:46 walkthrough. An Uno program is typed out and explained, built on GitHub in `pf-builds` (the first build really fails on a missing semicolon, the second really succeeds: 2240 bytes, 119.8 s), then flashed (Mohammad's real Uno R3 screenshot from December 4) and run (the same program on simavr with Optiboot, with the LED and serial output at their recorded times). The voice is Kokoro, an AI voice. The poster in the README is new too.
