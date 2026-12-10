@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-10: new walkthrough video
+
+- Done: the demo video is now a 1:46 walkthrough. An Uno program is typed out and explained, built on GitHub in `pf-builds` (the first build really fails on a missing semicolon, the second really succeeds: 2240 bytes, 119.8 s), then flashed (Mohammad's real Uno R3 screenshot from December 4) and run (the same program on simavr with Optiboot, with the LED and serial output at their recorded times). The voice is Kokoro, an AI voice. The poster in the README is new too.
+- Next: try a more natural voice if huggingface.co can be reached from the build session.
+- Blocked: nothing.
+
 ## 2026-12-10: first build on GitHub from Mohammad's account
 
 - Mohammad set up building on GitHub: a private repo (`pf-builds`) and a fine-grained token in the app's Settings. The first build added the workflow and compiled a changed Blink for the Uno: 2611 bytes, in 139 s. The earlier test build took 88 s, so the app and docs now say "a minute or two" instead of "about a minute".
