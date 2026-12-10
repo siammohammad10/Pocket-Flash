@@ -6,25 +6,53 @@ The examples in the app don't need any of this. They're built ahead of time, so 
 
 ## Setting it up
 
-You do this once, and it takes about five minutes.
+You do this once. It takes about five minutes, and you need a free GitHub account. Each person who wants to build their own code sets up their own; the examples in the app need none of this.
 
-**1. Make the builds repo.** Go to [github.com/new](https://github.com/new). Name it `pocketflash-builds`, choose **Private**, tick **Add a README file**, and tap **Create repository**.
+### 1. Make a private repo for builds
 
-**2. Make a token.** Go to [Fine-grained tokens](https://github.com/settings/personal-access-tokens/new) (Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token).
+1. Go to [github.com/new](https://github.com/new).
+2. Under **Repository name**, type `pocketflash-builds`. Any name works; just remember it for step 3.
+3. Choose **Private**.
+4. Turn on **Add README**. The repo can't be empty.
+5. Click **Create repository**.
 
-- Give it a name and an expiration.
-- Under **Repository access**, choose **Only select repositories** and pick `pocketflash-builds`, plus any repos you want to push projects to.
-- Under **Permissions → Repository permissions**, set these three to **Read and write**:
-  - **Actions**, to start builds and check on them
-  - **Contents**, to read each result and to push projects
-  - **Workflows**, to add the build workflow to the repo
-- Tap **Generate token** and copy it.
+If GitHub says *"Couldn't check availability"* and won't let you create it, reload the page and type the name again, or try a private window. It's GitHub's name check failing, not the name.
 
-If you already have a token for pushing projects, you can edit it instead: add the repo and the two extra permissions.
+### 2. Make a token for PocketFlash
 
-**3. Tell PocketFlash.** Open Settings in the app, paste the token under **GitHub token**, write `your-name/pocketflash-builds` under **Build with GitHub**, and tap **Save**.
+A token is a password that only lets PocketFlash use that one repo.
 
-That's it. Tap **Build and flash** as usual. The first build adds the workflow file to the repo, as one commit. You can watch builds in the repo's **Actions** tab.
+1. Go to [github.com/settings/personal-access-tokens/new](https://github.com/settings/personal-access-tokens/new). That's GitHub Settings → Developer settings → Personal access tokens → **Fine-grained tokens** → Generate new token.
+2. **Token name:** `PocketFlash`. **Expiration:** 90 days is fine. When it expires, make a new one the same way.
+3. **Repository access:** choose **Only select repositories**, and pick the repo from step 1.
+4. **Permissions → Repository permissions:** set these three to **Read and write**, and leave the rest alone:
+   - **Actions**, to start builds and check on them
+   - **Contents**, to read each result (and to push projects, if you use that)
+   - **Workflows**, to add the build workflow to the repo
+5. Click **Generate token** at the bottom (and again if GitHub asks you to confirm).
+6. Click the copy button next to the token, which starts with `github_pat_`. GitHub shows it only once, so go straight to step 3. If you lose it, delete it and make a new one.
+
+Keep the token to yourself: don't post it, share it, or put it in a screenshot.
+
+### 3. Put both into PocketFlash
+
+The token goes into **PocketFlash's** Settings, not into anything on GitHub.
+
+1. Open the app at [siammohammad10.github.io/Pocket-Flash](https://siammohammad10.github.io/Pocket-Flash/), on the phone or computer you'll build from.
+2. Tap the **settings button** at the top right, the one with two sliders, next to the board name.
+3. Paste the token into **GitHub token**.
+4. Under **Build with GitHub**, type your GitHub name, a slash, and the repo's name, exactly as it is on GitHub, for example `your-name/pocketflash-builds`.
+5. Tap **Save**. Closing the box any other way doesn't save.
+
+Settings stay in that browser only. To build from another phone or computer, do step 3 there too.
+
+### 4. Try it
+
+1. Pick an example and change something small, like `delay(500)` to `delay(200)`. An unchanged example is already built, so it wouldn't go to GitHub.
+2. Tap **Build**. No board needed.
+3. Open the **Output** tab and wait a minute or two. You should see *"Added the build workflow"* (first time only), *"Waiting for GitHub to start a machine"*, *"Building on GitHub"*, and then a line starting with **Built**.
+
+You can watch builds in the repo's **Actions** tab on GitHub. From now on, **Build and flash** builds your code on GitHub and flashes it in one go.
 
 ## What happens on each build
 
@@ -49,6 +77,7 @@ Your code goes to your own private repo's workflow. It shows in that repo's Acti
 | --- | --- |
 | "The token can't add the build workflow" | Give the token **Workflows: read and write** and **Contents: read and write** on the builds repo. |
 | "The token can't start builds" | Give the token **Actions: read and write** on the builds repo. |
-| "GitHub couldn't find that" | Check the repo name in Settings, and that the token has access to that repo. |
+| "GitHub couldn't find …" | For a private repo, GitHub says this both when the name is wrong and when the token can't see the repo. Check the name under **Build with GitHub** matches the repo exactly, then open the token at [github.com/settings/personal-access-tokens](https://github.com/settings/personal-access-tokens) and check the repo is under **Repository access** (Edit → Only select repositories → add it → Update; the token itself doesn't change). |
+| "Nothing is set up to build your own code yet" | Settings weren't saved: open Settings, check both boxes, and tap **Save**. Or you're in a different browser from the one you set up. |
 | "The build on GitHub stopped" | Open the link in the message to see the run's log on GitHub. |
 | "GitHub didn't finish the build in 8 minutes" | GitHub may be busy, or your free minutes may have run out. Check the repo's Actions tab. |

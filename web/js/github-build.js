@@ -91,7 +91,19 @@ export class GitHubBuilder {
   /** Adds the workflow to the repo, or updates it, if it isn't the current one. Once per session. */
   async ensureWorkflow() {
     if (this.ready) return this.ready;
-    const branch = await this.github.defaultBranch(this.owner, this.repo);
+    let branch;
+    try {
+      branch = await this.github.defaultBranch(this.owner, this.repo);
+    } catch (e) {
+      if (e.status === 404) {
+        // for a private repo, GitHub says "not found" both for a wrong name and for a token that can't see it
+        throw new GitHubError(
+          `GitHub couldn't find ${this.name}. Check that "Build with GitHub" in Settings matches the repo's name exactly, and that your token has access to that repo (on GitHub, open the token and look under Repository access).`,
+          404,
+        );
+      }
+      throw e;
+    }
     let current = null;
     try {
       current = await this.github.contents(this.owner, this.repo, WORKFLOW_PATH, branch);

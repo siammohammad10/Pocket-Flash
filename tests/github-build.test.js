@@ -152,3 +152,9 @@ test('refuses code too long to send to GitHub', async () => {
   assert.match(result.error, /too long to build on GitHub/);
   assert.equal(repo.dispatches.length, 0);
 });
+
+test("explains a repo it can't find, naming it", async () => {
+  const { builder } = setup();
+  builder.repo = 'pocketflash-buidls';
+  await assert.rejects(builder.build('uno', 'x'), /couldn't find octo\/pocketflash-buidls\. Check that "Build with GitHub".*Repository access/);
+});
