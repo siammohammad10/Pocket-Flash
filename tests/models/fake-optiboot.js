@@ -1,10 +1,13 @@
 // A software stand-in for an Arduino's Optiboot bootloader, used only by the tests.
 // It answers STK500v1 commands the way the real bootloader does and keeps a copy of flash.
+// With `startupMs`, the bootloader takes that long to start after a reset (Optiboot blinks the LED first),
+// and commands sent meanwhile wait in the serial buffer and are all answered once it starts, as on a real
+// board, where an emulated ATmega328P running the real Optiboot did exactly that.
 
 import { ByteQueue } from '../../web/js/bytes.js';
 
 export class FakeOptiboot {
-  constructor({ signature = [0x1e, 0x95, 0x0f], flashSize = 32768, pageSize = 128, dropFirstSyncs = 0, corruptAt = -1 } = {}) {
+  constructor({ signature = [0x1e, 0x95, 0x0f], flashSize = 32768, pageSize = 128, dropFirstSyncs = 0, corruptAt = -1, startupMs = 0 } = {}) {
     this.queue = new ByteQueue();
     this.flash = new Uint8Array(flashSize).fill(0xff);
     this.signature = signature;
@@ -16,16 +19,34 @@ export class FakeOptiboot {
     this.address = 0;
     this.progMode = false;
     this.log = [];
+    this.startupMs = startupMs;
+    this.startsAt = 0;
+    this.waiting = [];
   }
 
   async setSignals({ dtr }) {
     // A rising DTR edge resets the chip into the bootloader.
-    if (dtr && !this.dtr) this.inBootloader = true;
+    if (dtr && !this.dtr) {
+      this.inBootloader = true;
+      this.startsAt = Date.now() + this.startupMs;
+      this.waiting = [];
+    }
     this.dtr = dtr;
   }
 
   async write(bytes) {
     if (!this.inBootloader) return; // the sketch is running and ignores us
+    const wait = this.startsAt - Date.now();
+    if (wait > 0) {
+      // still starting: the bytes wait in the buffer, and are all answered once it starts
+      if (!this.waiting.length) setTimeout(() => this.waiting.splice(0).forEach(b => this.handle(b)), wait);
+      this.waiting.push(Uint8Array.from(bytes));
+      return;
+    }
+    this.handle(bytes);
+  }
+
+  handle(bytes) {
     const cmd = bytes[0];
     this.log.push(cmd);
     const reply = (...data) => setTimeout(() => this.queue.push(Uint8Array.of(0x14, ...data, 0x10)), 1);

@@ -55,6 +55,11 @@ export async function sync(conn, attempts = 10) {
     conn.queue.clear();
     try {
       await command(conn, [STK.GET_SYNC, STK.CRC_EOP], 0, 200);
+      // Syncs sent while the bootloader was still starting wait in the serial buffer, and it answers
+      // them all at once. Let those answers arrive, throw them away, and check it's in step, as avrdude does.
+      await sleep(100);
+      conn.queue.clear();
+      await command(conn, [STK.GET_SYNC, STK.CRC_EOP], 0, 500);
       return;
     } catch (e) {
       if (!(e instanceof TimeoutError) && !(e instanceof FlashError)) throw e;

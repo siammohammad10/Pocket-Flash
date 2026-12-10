@@ -27,6 +27,14 @@ test('keeps trying to sync while the bootloader starts up', async () => {
   assert.equal(board.flash[199], program(200)[199]);
 });
 
+test('ignores extra answers to syncs sent while the bootloader was starting', async () => {
+  // Several GET_SYNCs pile up while Optiboot blinks the LED, and it answers every one of them
+  const board = new FakeOptiboot({ startupMs: 650 });
+  const image = new Uint8Array(1000).map((_, i) => (i * 7) & 0xff);
+  await flashStk500v1(board, image, BOARDS.find(b => b.id === 'uno'));
+  assert.deepEqual(board.flash.subarray(0, 1000), image);
+});
+
 test('refuses a chip with the wrong signature', async () => {
   const board = new FakeOptiboot({ signature: [0x1e, 0x98, 0x01] }); // ATmega2560
   await assert.rejects(flashStk500v1(board, program(10), uno), /signature/);
