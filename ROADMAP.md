@@ -1,6 +1,6 @@
 # Roadmap
 
-What's done and what's left. Progress notes for each session are in [PROGRESS.md](PROGRESS.md).
+What's done and what's left.
 
 **Phase 1: Arduino and Pico**
 - [x] App shell: board picker, code editor, build and flash buttons, works at phone width

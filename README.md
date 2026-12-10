@@ -6,7 +6,6 @@
   <a href="#using-it"><img alt="How to use it" src="https://img.shields.io/badge/How_to_use_it-2b2f36?style=for-the-badge"></a>
   <a href="docs/boards.md"><img alt="Board setup" src="https://img.shields.io/badge/Board_setup-2b2f36?style=for-the-badge"></a>
   <a href="server/README.md"><img alt="Run a build server" src="https://img.shields.io/badge/Run_a_build_server-2b2f36?style=for-the-badge"></a>
-  <a href="PROGRESS.md"><img alt="Progress log" src="https://img.shields.io/badge/Progress_log-2b2f36?style=for-the-badge"></a>
 </p>
 
 [![CI](https://github.com/siammohammad10/Pocket-Flash/actions/workflows/ci.yml/badge.svg)](https://github.com/siammohammad10/Pocket-Flash/actions/workflows/ci.yml)

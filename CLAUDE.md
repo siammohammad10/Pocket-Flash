@@ -1,13 +1,13 @@
 # Working on PocketFlash
 
-Read this, then `PROGRESS.md`, then `ROADMAP.md`. Continue from the first unchecked item.
+Read this, then `ROADMAP.md`, and `git log` for what was done lately. Continue from the first unchecked item.
 
 ## Each session
 
 1. `npm test` must pass before and after your change.
 2. For UI changes, run `npm run serve` and look at the page at phone width (390 px) and desktop width, in light and dark.
 3. Server changes: run it locally if the toolchains are available (see `server/prepare-pico.sh`), and rely on the CI job that builds the Docker image and compiles Blink for every board.
-4. Tick the roadmap item, add an entry at the top of `PROGRESS.md` (done, next, blocked), commit, push.
+4. Tick the roadmap item, then commit and push, with a commit message that says what was done and what is left or blocked.
 
 ## Rules
 
