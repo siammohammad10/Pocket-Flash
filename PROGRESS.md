@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-10: first build on GitHub from Mohammad's account
+
+- Mohammad set up building on GitHub: a private repo (`pf-builds`) and a fine-grained token in the app's Settings. The first build added the workflow and compiled a changed Blink for the Uno: 2611 bytes, in 139 s. The earlier test build took 88 s, so the app and docs now say "a minute or two" instead of "about a minute".
+- Snags on the way, worth making easier later: GitHub's name check failed while creating the repo, and the first try used a repo name the token couldn't see, which GitHub reports as "not found".
+
 ## 2026-12-10: testing against real bootloader code in emulators
 
 With no boards at hand, I ran each board's real bootloader code in an emulator and flashed it with PocketFlash's own code (`tests/emulators/`):

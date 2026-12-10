@@ -235,7 +235,7 @@ async function compile(code) {
     if (!settings.token) throw new BuildError('Building on GitHub needs a GitHub token. Add one in Settings.');
     const key = `${location.owner}/${location.repo}:${settings.token}`;
     if (githubBuilder?.key !== key) githubBuilder = Object.assign(new GitHubBuilder(new GitHub(settings.token), location), { key });
-    log(`Building on GitHub in ${githubBuilder.name}. This takes about a minute.`, 'dim');
+    log(`Building on GitHub in ${githubBuilder.name}. This takes a minute or two.`, 'dim');
     let result;
     try {
       result = await githubBuilder.build(board.id, code, {

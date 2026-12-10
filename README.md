@@ -49,7 +49,7 @@ You need Chrome on Android, or Chrome or Edge on a computer. iPhones and iPads c
 
 1. Open the app and pick your board at the top.
 2. Pick an example and tap **Build and flash**. Examples need no setup.
-3. To build your own code, set up [building on GitHub](docs/github-builds.md) once: a private repo and a token, about five minutes. Then write code and tap **Build and flash**; GitHub compiles it in about a minute.
+3. To build your own code, set up [building on GitHub](docs/github-builds.md) once: a private repo and a token, about five minutes. Then write code and tap **Build and flash**; GitHub compiles it in a minute or two.
 4. Plug the board in when asked. On a phone you need a USB-C OTG adapter or cable. Check [Board setup](docs/boards.md) the first time.
 5. Tap **Choose board** and pick it from the list. After the first time, PocketFlash remembers it.
 6. Tap the folder button above the code to save it as a project, or push it to GitHub.
